@@ -12,6 +12,10 @@ env:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    environment: Production
+    permissions:
+      contents: write
+      id-token: write
     steps:
       - uses: actions/checkout@v7
       - name: Check github.ref starts with 'refs/tags/'
@@ -48,9 +52,6 @@ jobs:
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
-          source-url: https://api.nuget.org/v3/index.json
-        env:
-          NUGET_AUTH_TOKEN: ${{secrets.NUGET_AUTH_TOKEN}}
       - name: Install dependencies
         working-directory: .
         run: dotnet restore
@@ -66,9 +67,16 @@ jobs:
           name: Nuget packages
           path: |
             src/out/*
-      - name: Publish Nuget packages to Nuget registry
+      - name: Log in to NuGet.org
+        uses: NuGet/login@v1
+        id: nuget-login
+        with:
+          user: ${{ secrets.NUGET_USER }}
+      - name: Publish NuGet packages to NuGet.org
         working-directory: src
-        run: dotnet nuget push "out/*" -k ${{secrets.NUGET_AUTH_TOKEN}}
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "out/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
       - name: Zip documentation
         working-directory: docs2/dist
         run: zip -r ../../src/out/Documentation.zip .
