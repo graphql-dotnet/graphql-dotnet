@@ -56,7 +56,7 @@ public static partial class ObjectExtensions
                     members.Where(x => x.IsRequired || x.IsInitOnly).Select(GetBindingForMember)))
         };
 
-        // Set remaining properties, including empty wrappers for omitted optional fields.
+        // Assign the remaining fields and properties after constructing the object.
         foreach (var member in members.Where(x => !x.IsRequired && !x.IsInitOnly))
         {
             expressions.Add(ConditionallySetMember(objParam, member));
@@ -98,19 +98,13 @@ public static partial class ObjectExtensions
 
         static Expression GetCoerceOrDefault(string key, Type type, IGraphType graphType, string fieldName)
         {
+            // The lookup reports key presence separately from the value, so a supplied null
+            // reaches coercion. An omitted optional uses the wrapper's parameterless constructor.
             /*
-             * ValueTuple<object?, bool> value;
-             * T ret;
-             * value = GetOrDefaultImplementation(dic, key);
-             * if (value.Item2)
-             * {
-             *     ret = CoerceExpression<T>(value.Item1, member.MemberType, member.GraphType);
-             * }
-             * else
-             * {
-             *     ret = optional ? new T() : default(T);
-             * }
-             * return ret;
+             * var (value, found) = GetOrDefaultImplementation(dic, key);
+             * if (found)
+             *     return Coerce(value);
+             * return isOptional ? new T() : default(T);
              */
             var param = Expression.Variable(typeof(ValueTuple<object?, bool>), "value");
             var ret = Expression.Variable(type, "ret");
@@ -139,6 +133,8 @@ public static partial class ObjectExtensions
         {
             var type = member.Member is PropertyInfo propertyInfo ? propertyInfo.PropertyType : ((FieldInfo)member.Member).FieldType;
 
+            // Always assign optional members. A missing key replaces any initializer value
+            // with a wrapper in its unspecified state.
             if (OptionalTypes.IsOptionalType(type))
             {
                 return Expression.Assign(
@@ -146,13 +142,11 @@ public static partial class ObjectExtensions
                     GetCoerceOrDefault(member.Key, type, member.GraphType, member.Member.Name));
             }
 
+            // For ordinary members, assign only when the dictionary contains the key.
             /*
-             * ValueTuple<object?, bool> value;
-             * value = GetOrDefaultImplementation2(dic, key);
-             * if (value.Item2)
-             * {
-             *     obj.Prop = CoerceExpression<T>(value.Item1, member.MemberType, member.GraphType);
-             * }
+             * var (value, found) = GetOrDefaultImplementation(dic, key);
+             * if (found)
+             *     obj.Member = Coerce(value);
              */
             var param = Expression.Variable(typeof(ValueTuple<object?, bool>), "value");
             return Expression.Block(
@@ -176,16 +170,19 @@ public static partial class ObjectExtensions
 
         static Expression CoerceExpression(Expression expr, Type type, IGraphType graphType, bool asObject, string fieldName)
         {
-            // if requested type is object, return the expression as is
+            // An object target accepts the input as-is, with boxing if needed.
             if (type == typeof(object))
                 return expr.Type == typeof(object) ? expr : Expression.Convert(expr, typeof(object));
 
+            // List conversion stores results in an object array, so those branches return object.
             var returnType = asObject ? typeof(object) : type;
             var param = Expression.Parameter(expr.Type, "param");
             Expression coerced;
-            // Wrap supplied nulls as specified values before the usual null handling.
+
             if (OptionalTypes.IsOptionalType(type))
             {
+                // The GraphQL type describes the payload. Coerce it with the same graph type,
+                // then invoke the wrapper's value constructor even when the supplied value is null.
                 var valueType = type.GetGenericArguments()[0];
                 coerced = Expression.New(
                     OptionalTypes.GetValueConstructor(type),
@@ -195,12 +192,16 @@ public static partial class ObjectExtensions
             }
             else
             {
+                // For ordinary targets, null becomes the default of the result type.
+                // Only non-null values reach the conversion logic below.
                 coerced = Expression.Condition(
                     Expression.Equal(param, Expression.Constant(null, param.Type)),
                     Expression.Default(returnType),
                     CoerceExpressionInternal(param, type, graphType, asObject, fieldName));
             }
 
+            // Evaluate the input once. A value already assignable to the requested CLR type,
+            // including an existing wrapper, passes through without coercion.
             return Expression.Block(
                 [param],
                 Expression.Assign(param, expr),
