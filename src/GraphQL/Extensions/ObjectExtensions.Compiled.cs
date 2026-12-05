@@ -157,7 +157,7 @@ public static partial class ObjectExtensions
              * value = GetOrDefaultImplementation(dic, key);
              * if (value.Item2)
              * {
-             *     obj.Member = CoerceExpression(value.Item1, type, member.GraphType, false, member.Member.Name);
+             *     obj.Prop = CoerceExpression<T>(value.Item1, member.MemberType, member.GraphType);
              * }
              */
             var param = Expression.Variable(typeof(ValueTuple<object?, bool>), "value");
