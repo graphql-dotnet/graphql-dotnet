@@ -266,12 +266,12 @@ public static class TypeExtensions
         if (type.IsArray)
         {
             var clrElementType = type.GetElementType()!;
-            var elementType = GetGraphTypeFromType(clrElementType, IsNullableType(clrElementType), mode);
+            var elementType = GetGraphTypeFromType(clrElementType, IsNullableType(clrElementType), mode); // isNullable from elementType, not from parent array
             graphType = typeof(ListGraphType<>).MakeGenericType(elementType);
         }
         else if (TryGetEnumerableElementType(type, out var clrElementType))
         {
-            var elementType = GetGraphTypeFromType(clrElementType, IsNullableType(clrElementType), mode);
+            var elementType = GetGraphTypeFromType(clrElementType, IsNullableType(clrElementType), mode); // isNullable from elementType, not from parent container
             graphType = typeof(ListGraphType<>).MakeGenericType(elementType);
         }
         else
