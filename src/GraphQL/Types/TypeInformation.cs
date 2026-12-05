@@ -171,7 +171,7 @@ public class TypeInformation
     /// </summary>
     private void ProcessTypeTree(List<(Type Type, NullabilityState Nullable)> typeTree, bool isInput)
     {
-        Type? optionalFieldType = null;
+        Type? optionalType = null;
         foreach (var type in typeTree)
         {
             if (isInput && OptionalTypes.IsOptionalType(type.Type))
@@ -180,19 +180,17 @@ public class TypeInformation
                 {
                     if (type.Nullable == NullabilityState.Nullable)
                         throw OptionalTypes.NullableInputWrapper(type.Type, MemberInfo);
-                    // List items are always supplied and may have a non-nullable value.
-                    if (!IsList)
-                        optionalFieldType ??= type.Type;
+                    optionalType ??= type.Type;
                 }
                 IsNullable |= type.Nullable != NullabilityState.NotNull;
                 continue;
             }
 
-            if (optionalFieldType != null)
+            if (optionalType != null)
             {
                 if (type.Nullable != NullabilityState.Nullable)
-                    throw OptionalTypes.NonNullableInputValue(optionalFieldType, MemberInfo);
-                optionalFieldType = null;
+                    throw OptionalTypes.NonNullableInputValue(optionalType, MemberInfo);
+                optionalType = null;
             }
 
             //detect list types, but not lists of lists

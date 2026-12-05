@@ -218,9 +218,6 @@ public static class TypeExtensions
     /// <returns>A Type object representing a GraphType that matches the indicated type.</returns>
     /// <remarks>This can handle arrays, lists and other collections implementing IEnumerable.</remarks>
     public static Type GetGraphTypeFromType(this Type type, bool isNullable = false, TypeMappingMode mode = TypeMappingMode.UseBuiltInScalarMappings)
-        => GetGraphTypeFromClrType(type, isNullable, mode, isListItem: false);
-
-    private static Type GetGraphTypeFromClrType(Type type, bool isNullable, TypeMappingMode mode, bool isListItem)
     {
         if (typeof(IGraphType).IsAssignableFrom(type))
         {
@@ -255,7 +252,7 @@ public static class TypeExtensions
         if (mode == TypeMappingMode.InputType && OptionalTypes.IsOptionalType(type))
         {
             var valueType = type.GetGenericArguments()[0];
-            if (!isListItem && OptionalTypes.IsBuiltInOptionalType(type))
+            if (OptionalTypes.IsBuiltInOptionalType(type))
             {
                 // This overload has no reference nullability annotations. Use the caller's nullability flag.
                 var payloadType = valueType;
@@ -264,7 +261,7 @@ public static class TypeExtensions
                 if (Nullable.GetUnderlyingType(payloadType) == null && (payloadType.IsValueType || !isNullable))
                     throw OptionalTypes.NonNullableInputValue(type);
             }
-            return GetGraphTypeFromClrType(valueType, isNullable, mode, isListItem);
+            return GetGraphTypeFromType(valueType, isNullable, mode);
         }
 
         Type? graphType = null;
@@ -272,12 +269,12 @@ public static class TypeExtensions
         if (type.IsArray)
         {
             var clrElementType = type.GetElementType()!;
-            var elementType = GetGraphTypeFromClrType(clrElementType, IsNullableType(clrElementType), mode, isListItem: true);
+            var elementType = GetGraphTypeFromType(clrElementType, IsNullableType(clrElementType), mode);
             graphType = typeof(ListGraphType<>).MakeGenericType(elementType);
         }
         else if (TryGetEnumerableElementType(type, out var clrElementType))
         {
-            var elementType = GetGraphTypeFromClrType(clrElementType, IsNullableType(clrElementType), mode, isListItem: true);
+            var elementType = GetGraphTypeFromType(clrElementType, IsNullableType(clrElementType), mode);
             graphType = typeof(ListGraphType<>).MakeGenericType(elementType);
         }
         else

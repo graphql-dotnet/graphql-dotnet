@@ -177,7 +177,7 @@ public class AutoRegisteringInputObjectGraphTypeTests
     [InlineData(nameof(FieldTests.OptionalListField), typeof(ListGraphType<NonNullGraphType<GraphQLClrInputTypeReference<string>>>))]
     [InlineData(nameof(FieldTests.OptionalArrayField), typeof(ListGraphType<NonNullGraphType<GraphQLClrInputTypeReference<string>>>))]
     [InlineData(nameof(FieldTests.OptionalNullableListField), typeof(ListGraphType<GraphQLClrInputTypeReference<string>>))]
-    [InlineData(nameof(FieldTests.ListOfOptionalField), typeof(NonNullGraphType<ListGraphType<NonNullGraphType<GraphQLClrInputTypeReference<int>>>>))]
+    [InlineData(nameof(FieldTests.ListOfOptionalField), typeof(NonNullGraphType<ListGraphType<GraphQLClrInputTypeReference<int>>>))]
     [InlineData(nameof(FieldTests.ArrayOfOptionalField), typeof(NonNullGraphType<ListGraphType<GraphQLClrInputTypeReference<string>>>))]
     [InlineData(nameof(FieldTests.NestedOptionalField), typeof(GraphQLClrInputTypeReference<string>))]
     [InlineData(nameof(FieldTests.OptionalInputObjectField), typeof(GraphQLClrInputTypeReference<TestClass>))]
@@ -232,6 +232,8 @@ public class AutoRegisteringInputObjectGraphTypeTests
     [Theory]
     [InlineData(typeof(OptionalIntInput))]
     [InlineData(typeof(OptionalStringInput))]
+    [InlineData(typeof(ListOfOptionalIntInput))]
+    [InlineData(typeof(ListOfOptionalStringInput))]
     public void Field_RejectsOptionalOfNonNullableType(Type inputType)
     {
         var graphType = typeof(AutoRegisteringInputObjectGraphType<>).MakeGenericType(inputType);
@@ -470,6 +472,16 @@ public class AutoRegisteringInputObjectGraphTypeTests
         public Optional<string> Value { get; set; }
     }
 
+    private class ListOfOptionalIntInput
+    {
+        public List<Optional<int>> Value { get; set; } = null!;
+    }
+
+    private class ListOfOptionalStringInput
+    {
+        public List<Optional<string>> Value { get; set; } = null!;
+    }
+
     private class OptionalNullableStringInput
     {
         public Optional<string?> Value { get; set; }
@@ -518,7 +530,7 @@ public class AutoRegisteringInputObjectGraphTypeTests
         public Optional<List<string>?> OptionalListField { get; set; }
         public Optional<string[]?> OptionalArrayField { get; set; }
         public Optional<List<string?>?> OptionalNullableListField { get; set; }
-        public List<Optional<int>> ListOfOptionalField { get; set; } = null!;
+        public List<Optional<int?>> ListOfOptionalField { get; set; } = null!;
         public Optional<string?>[] ArrayOfOptionalField { get; set; } = null!;
         public Optional<Optional<string?>> NestedOptionalField { get; set; }
         public Optional<TestClass?> OptionalInputObjectField { get; set; }
