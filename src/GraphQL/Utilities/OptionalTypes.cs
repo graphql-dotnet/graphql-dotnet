@@ -20,6 +20,20 @@ internal static class OptionalTypes
     internal static bool IsOptionalType(Type type)
         => type.IsGenericType && _types.ContainsKey(type.GetGenericTypeDefinition());
 
+    internal static bool IsBuiltInOptionalType(Type type)
+        => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Optional<>);
+
+    internal static InvalidOperationException NullableInputWrapper(Type type, MemberInfo? member = null)
+        => new($"{InputLocation(type, member)} uses a nullable Optional<T> wrapper. Use Optional<T> and put the nullability annotation on T.");
+
+    internal static InvalidOperationException NonNullableInputValue(Type type, MemberInfo? member = null)
+        => new($"{InputLocation(type, member)} requires a nullable type argument for Optional<T>. Use Optional<T?>.");
+
+    private static string InputLocation(Type type, MemberInfo? member)
+        => member == null
+            ? $"Input type '{type.GetFriendlyName()}'"
+            : $"Input member '{member.DeclaringType?.GetFriendlyName()}.{member.Name}'";
+
     internal static ConstructorInfo GetValueConstructor(Type type)
         // Resolve the generic constructor even if another overload has the same closed parameter type.
         => (ConstructorInfo)MethodBase.GetMethodFromHandle(_types[type.GetGenericTypeDefinition()].MethodHandle, type.TypeHandle)!;

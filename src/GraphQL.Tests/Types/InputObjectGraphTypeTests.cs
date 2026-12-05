@@ -745,6 +745,6 @@ public class InputObjectGraphTypeTests
 
     private class OptionalExecutionInput : OptionalChildInput
     {
-        public Optional<string> Defaulted { get; set; }
+        public Optional<string?> Defaulted { get; set; }
     }
 }
