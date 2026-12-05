@@ -100,14 +100,14 @@ public static partial class ObjectExtensions
         {
             // The lookup reports key presence separately from the value, so a supplied null
             // reaches coercion. An omitted optional uses the wrapper's parameterless constructor.
-            // Coerce represents the generated conversion. isOptional is known when building the tree.
+            // CoerceExpression stands for the conversion it emits. isOptional is known when building the tree.
             /*
              * ValueTuple<object?, bool> value;
              * T ret;
              * value = GetOrDefaultImplementation(dic, key);
              * if (value.Item2)
              * {
-             *     ret = Coerce(value.Item1);
+             *     ret = CoerceExpression(value.Item1, type, graphType, false, fieldName);
              * }
              * else
              * {
@@ -157,7 +157,7 @@ public static partial class ObjectExtensions
              * value = GetOrDefaultImplementation(dic, key);
              * if (value.Item2)
              * {
-             *     obj.Member = Coerce(value.Item1);
+             *     obj.Member = CoerceExpression(value.Item1, type, member.GraphType, false, member.Member.Name);
              * }
              */
             var param = Expression.Variable(typeof(ValueTuple<object?, bool>), "value");
