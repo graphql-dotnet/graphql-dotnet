@@ -107,7 +107,7 @@ public static partial class ObjectExtensions
              * value = GetOrDefaultImplementation(dic, key);
              * if (value.Item2)
              * {
-             *     ret = CoerceExpression(value.Item1, type, graphType, false, fieldName);
+             *     ret = CoerceExpression<T>(value.Item1, member.MemberType, member.GraphType);
              * }
              * else
              * {
