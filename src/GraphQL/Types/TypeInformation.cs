@@ -174,23 +174,24 @@ public class TypeInformation
         Type? optionalType = null;
         foreach (var type in typeTree)
         {
+            // Check the immediate type argument before unwrapping another optional layer.
+            if (optionalType != null)
+            {
+                if (type.Nullable != NullabilityState.Nullable)
+                    throw OptionalTypes.NonNullableInputValue(optionalType, MemberInfo);
+                optionalType = null;
+            }
+
             if (isInput && OptionalTypes.IsOptionalType(type.Type))
             {
                 if (OptionalTypes.IsBuiltInOptionalType(type.Type))
                 {
                     if (type.Nullable == NullabilityState.Nullable)
                         throw OptionalTypes.NullableInputWrapper(type.Type, MemberInfo);
-                    optionalType ??= type.Type;
+                    optionalType = type.Type;
                 }
                 IsNullable |= type.Nullable != NullabilityState.NotNull;
                 continue;
-            }
-
-            if (optionalType != null)
-            {
-                if (type.Nullable != NullabilityState.Nullable)
-                    throw OptionalTypes.NonNullableInputValue(optionalType, MemberInfo);
-                optionalType = null;
             }
 
             //detect list types, but not lists of lists

@@ -200,7 +200,7 @@ public class GetGraphTypeFromTypeTests
     [InlineData(typeof(Optional<int?>), true, TypeMappingMode.InputType, typeof(GraphQLClrInputTypeReference<int>))]
     [InlineData(typeof(Optional<int?>), false, TypeMappingMode.InputType, null)]
     [InlineData(typeof(Optional<string>), true, TypeMappingMode.InputType, typeof(GraphQLClrInputTypeReference<string>))]
-    [InlineData(typeof(Optional<Optional<string>>), true, TypeMappingMode.InputType, typeof(GraphQLClrInputTypeReference<string>))]
+    [InlineData(typeof(Optional<CustomOptionalClass<string>>), true, TypeMappingMode.InputType, typeof(GraphQLClrInputTypeReference<string>))]
     [InlineData(typeof(Optional<List<int>>), true, TypeMappingMode.InputType, typeof(ListGraphType<NonNullGraphType<GraphQLClrInputTypeReference<int>>>))]
     [InlineData(typeof(List<Optional<int?>>), true, TypeMappingMode.InputType, typeof(ListGraphType<GraphQLClrInputTypeReference<int>>))]
     [InlineData(typeof(Optional<string>[]), true, TypeMappingMode.InputType, typeof(ListGraphType<GraphQLClrInputTypeReference<string>>))]
@@ -281,9 +281,12 @@ public class GetGraphTypeFromTypeTests
     [InlineData(typeof(Optional<int>), false, "requires a nullable type argument")]
     [InlineData(typeof(Optional<int>), true, "requires a nullable type argument")]
     [InlineData(typeof(Optional<string>), false, "requires a nullable type argument")]
+    [InlineData(typeof(Optional<Optional<int?>>), true, "requires a nullable type argument")]
+    [InlineData(typeof(Optional<Optional<string>>), true, "requires a nullable type argument")]
     [InlineData(typeof(List<Optional<int>>), true, "requires a nullable type argument")]
     [InlineData(typeof(List<Optional<int>[]>), true, "requires a nullable type argument")]
     [InlineData(typeof(Optional<string>?), true, "nullable Optional<T> wrapper")]
+    [InlineData(typeof(Optional<Optional<int?>?>), true, "nullable Optional<T> wrapper")]
     [InlineData(typeof(List<Optional<string>?>), true, "nullable Optional<T> wrapper")]
     public void GetGraphTypeFromType_RejectsInvalidOptionalInputTypes(Type type, bool nullable, string reason)
     {

@@ -255,10 +255,7 @@ public static class TypeExtensions
             if (OptionalTypes.IsBuiltInOptionalType(type))
             {
                 // This overload has no reference nullability annotations. Use the caller's nullability flag.
-                var payloadType = valueType;
-                while (OptionalTypes.IsOptionalType(payloadType))
-                    payloadType = payloadType.GetGenericArguments()[0];
-                if (Nullable.GetUnderlyingType(payloadType) == null && (payloadType.IsValueType || !isNullable))
+                if (Nullable.GetUnderlyingType(valueType) == null && (valueType.IsValueType || !isNullable))
                     throw OptionalTypes.NonNullableInputValue(type);
             }
             return GetGraphTypeFromType(valueType, isNullable, mode);

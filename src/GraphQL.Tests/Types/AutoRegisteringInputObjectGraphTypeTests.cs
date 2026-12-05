@@ -221,17 +221,19 @@ public class AutoRegisteringInputObjectGraphTypeTests
     [InlineData(typeof(NullableOptionalNullableIntInput))]
     [InlineData(typeof(NullableOptionalStringInput))]
     [InlineData(typeof(NullableOptionalNullableStringInput))]
+    [InlineData(typeof(NestedNullableOptionalInput))]
     public void Field_RejectsNullableOptionalWrapper(Type inputType)
     {
         var graphType = typeof(AutoRegisteringInputObjectGraphType<>).MakeGenericType(inputType);
         var exception = Should.Throw<TargetInvocationException>(() => Activator.CreateInstance(graphType));
         exception.InnerException.ShouldBeOfType<InvalidOperationException>().Message.ShouldBe(
-            $"Input member '{inputType.Name}.Value' uses a nullable Optional<T> wrapper. Use Optional<T> and put the nullability annotation on T.");
+            $"Input member '{inputType.Name}.Value' uses a nullable Optional<T> wrapper. Use a single Optional<T> wrapper around the nullable value.");
     }
 
     [Theory]
     [InlineData(typeof(OptionalIntInput))]
     [InlineData(typeof(OptionalStringInput))]
+    [InlineData(typeof(NestedOptionalIntInput))]
     [InlineData(typeof(ListOfOptionalIntInput))]
     [InlineData(typeof(ListOfOptionalStringInput))]
     public void Field_RejectsOptionalOfNonNullableType(Type inputType)
@@ -239,7 +241,7 @@ public class AutoRegisteringInputObjectGraphTypeTests
         var graphType = typeof(AutoRegisteringInputObjectGraphType<>).MakeGenericType(inputType);
         var exception = Should.Throw<TargetInvocationException>(() => Activator.CreateInstance(graphType));
         exception.InnerException.ShouldBeOfType<InvalidOperationException>().Message.ShouldBe(
-            $"Input member '{inputType.Name}.Value' requires a nullable type argument for Optional<T>. Use Optional<T?>.");
+            $"Input member '{inputType.Name}.Value' requires a nullable type argument for Optional<T>. Use a single Optional<T> wrapper around the nullable value.");
     }
 
     [Fact]
@@ -462,6 +464,16 @@ public class AutoRegisteringInputObjectGraphTypeTests
         public Optional<string?>? Value { get; set; }
     }
 
+    private class NestedNullableOptionalInput
+    {
+        public Optional<Optional<int?>?> Value { get; set; }
+    }
+
+    private class NestedOptionalIntInput
+    {
+        public Optional<Optional<int?>> Value { get; set; }
+    }
+
     private class OptionalIntInput
     {
         public Optional<int> Value { get; set; }
@@ -532,7 +544,7 @@ public class AutoRegisteringInputObjectGraphTypeTests
         public Optional<List<string?>?> OptionalNullableListField { get; set; }
         public List<Optional<int?>> ListOfOptionalField { get; set; } = null!;
         public Optional<string?>[] ArrayOfOptionalField { get; set; } = null!;
-        public Optional<Optional<string?>> NestedOptionalField { get; set; }
+        public Optional<CustomOptionalClass<string?>?> NestedOptionalField { get; set; }
         public Optional<TestClass?> OptionalInputObjectField { get; set; }
         public CustomOptional<int> CustomOptionalIntField { get; set; }
         public CustomOptional<int?> CustomOptionalNullableIntField { get; set; }
