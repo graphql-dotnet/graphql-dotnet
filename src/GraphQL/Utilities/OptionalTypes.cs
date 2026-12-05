@@ -23,10 +23,10 @@ internal static class OptionalTypes
     internal static bool IsBuiltInOptionalType(Type type)
         => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Optional<>);
 
-    internal static InvalidOperationException NullableInputWrapper(Type type, MemberInfo? member = null)
+    internal static InvalidOperationException CreateNullableInputWrapperException(Type type, MemberInfo? member = null)
         => new($"{InputLocation(type, member)} uses a nullable Optional<T> wrapper. Use a single Optional<T> wrapper around the nullable value.");
 
-    internal static InvalidOperationException NonNullableInputValue(Type type, MemberInfo? member = null)
+    internal static InvalidOperationException CreateNonNullableInputValueException(Type type, MemberInfo? member = null)
         => new($"{InputLocation(type, member)} requires a nullable type argument for Optional<T>. Use a single Optional<T> wrapper around the nullable value.");
 
     private static string InputLocation(Type type, MemberInfo? member)

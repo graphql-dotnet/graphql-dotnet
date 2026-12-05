@@ -178,7 +178,7 @@ public class TypeInformation
             if (optionalType != null)
             {
                 if (type.Nullable != NullabilityState.Nullable)
-                    throw OptionalTypes.NonNullableInputValue(optionalType, MemberInfo);
+                    throw OptionalTypes.CreateNonNullableInputValueException(optionalType, MemberInfo);
                 optionalType = null;
             }
 
@@ -187,7 +187,7 @@ public class TypeInformation
                 if (OptionalTypes.IsBuiltInOptionalType(type.Type))
                 {
                     if (type.Nullable == NullabilityState.Nullable)
-                        throw OptionalTypes.NullableInputWrapper(type.Type, MemberInfo);
+                        throw OptionalTypes.CreateNullableInputWrapperException(type.Type, MemberInfo);
                     optionalType = type.Type;
                 }
                 IsNullable |= type.Nullable != NullabilityState.NotNull;

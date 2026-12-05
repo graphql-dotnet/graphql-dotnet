@@ -241,7 +241,7 @@ public static class TypeExtensions
         {
             type = type.GetGenericArguments()[0];
             if (mode == TypeMappingMode.InputType && OptionalTypes.IsBuiltInOptionalType(type))
-                throw OptionalTypes.NullableInputWrapper(type);
+                throw OptionalTypes.CreateNullableInputWrapperException(type);
             if (!isNullable)
             {
                 throw new ArgumentOutOfRangeException(nameof(isNullable),
@@ -256,7 +256,7 @@ public static class TypeExtensions
             {
                 // This overload has no reference nullability annotations. Use the caller's nullability flag.
                 if (Nullable.GetUnderlyingType(valueType) == null && (valueType.IsValueType || !isNullable))
-                    throw OptionalTypes.NonNullableInputValue(type);
+                    throw OptionalTypes.CreateNonNullableInputValueException(type);
             }
             return GetGraphTypeFromType(valueType, isNullable, mode);
         }
