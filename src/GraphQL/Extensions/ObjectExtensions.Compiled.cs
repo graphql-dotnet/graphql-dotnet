@@ -100,11 +100,20 @@ public static partial class ObjectExtensions
         {
             // The lookup reports key presence separately from the value, so a supplied null
             // reaches coercion. An omitted optional uses the wrapper's parameterless constructor.
+            // Coerce represents the generated conversion. isOptional is known when building the tree.
             /*
-             * var (value, found) = GetOrDefaultImplementation(dic, key);
-             * if (found)
-             *     return Coerce(value);
-             * return isOptional ? new T() : default(T);
+             * ValueTuple<object?, bool> value;
+             * T ret;
+             * value = GetOrDefaultImplementation(dic, key);
+             * if (value.Item2)
+             * {
+             *     ret = Coerce(value.Item1);
+             * }
+             * else
+             * {
+             *     ret = isOptional ? new T() : default(T);
+             * }
+             * return ret;
              */
             var param = Expression.Variable(typeof(ValueTuple<object?, bool>), "value");
             var ret = Expression.Variable(type, "ret");
@@ -144,9 +153,12 @@ public static partial class ObjectExtensions
 
             // For ordinary members, assign only when the dictionary contains the key.
             /*
-             * var (value, found) = GetOrDefaultImplementation(dic, key);
-             * if (found)
-             *     obj.Member = Coerce(value);
+             * ValueTuple<object?, bool> value;
+             * value = GetOrDefaultImplementation(dic, key);
+             * if (value.Item2)
+             * {
+             *     obj.Member = Coerce(value.Item1);
+             * }
              */
             var param = Expression.Variable(typeof(ValueTuple<object?, bool>), "value");
             return Expression.Block(
