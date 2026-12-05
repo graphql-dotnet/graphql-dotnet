@@ -266,12 +266,12 @@ public static class TypeExtensions
         if (type.IsArray)
         {
             var clrElementType = type.GetElementType()!;
-            var elementType = GetGraphTypeFromType(clrElementType, IsNullableType(clrElementType), mode); // isNullable from elementType, not from parent array
+            var elementType = GetGraphTypeFromType(clrElementType, IsNullableType(clrElementType, mode), mode); // isNullable from elementType, not from parent array
             graphType = typeof(ListGraphType<>).MakeGenericType(elementType);
         }
         else if (TryGetEnumerableElementType(type, out var clrElementType))
         {
-            var elementType = GetGraphTypeFromType(clrElementType, IsNullableType(clrElementType), mode); // isNullable from elementType, not from parent container
+            var elementType = GetGraphTypeFromType(clrElementType, IsNullableType(clrElementType, mode), mode); // isNullable from elementType, not from parent container
             graphType = typeof(ListGraphType<>).MakeGenericType(elementType);
         }
         else
@@ -320,7 +320,7 @@ public static class TypeExtensions
         return graphType;
 
         //TODO: rewrite nullability condition in v5
-        bool IsNullableType(Type type)
+        static bool IsNullableType(Type type, TypeMappingMode mode)
         {
             while (mode == TypeMappingMode.InputType && OptionalTypes.IsOptionalType(type))
                 type = type.GetGenericArguments()[0];
