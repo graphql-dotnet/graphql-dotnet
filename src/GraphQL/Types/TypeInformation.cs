@@ -171,28 +171,13 @@ public class TypeInformation
     /// </summary>
     private void ProcessTypeTree(List<(Type Type, NullabilityState Nullable)> typeTree, bool isInput)
     {
-        Type? optionalType = null;
+        if (isInput)
+            ValidateOptionalInputTypes(typeTree);
+
         foreach (var type in typeTree)
         {
-            // Check the immediate type argument before unwrapping another optional layer.
-            if (optionalType != null)
-            {
-                if (type.Nullable != NullabilityState.Nullable)
-                    throw OptionalTypes.CreateNonNullableInputValueException(optionalType, MemberInfo);
-                optionalType = null;
-            }
-
             if (isInput && OptionalTypes.IsOptionalType(type.Type))
-            {
-                if (OptionalTypes.IsBuiltInOptionalType(type.Type))
-                {
-                    if (type.Nullable == NullabilityState.Nullable)
-                        throw OptionalTypes.CreateNullableInputWrapperException(type.Type, MemberInfo);
-                    optionalType = type.Type;
-                }
-                IsNullable |= type.Nullable != NullabilityState.NotNull;
                 continue;
-            }
 
             //detect list types, but not lists of lists
             if (!IsList)
@@ -252,6 +237,30 @@ public class TypeInformation
         //unknown type
         IsNullable = true;
         Type = typeof(object);
+    }
+
+    private void ValidateOptionalInputTypes(List<(Type Type, NullabilityState Nullable)> typeTree)
+    {
+        // Check through nested lists before CLR-only mapping loses their reference annotations.
+        Type? wrapper = null;
+        foreach (var type in typeTree)
+        {
+            if (wrapper != null && type.Nullable != NullabilityState.Nullable)
+                throw OptionalTypes.CreateNonNullableInputValueException(wrapper, MemberInfo);
+
+            if (OptionalTypes.IsOptionalType(type.Type))
+            {
+                if (type.Nullable == NullabilityState.Nullable)
+                    throw OptionalTypes.CreateNullableInputWrapperException(type.Type, MemberInfo);
+                wrapper = type.Type;
+                continue;
+            }
+
+            if (!type.Type.IsArray && (!type.Type.IsGenericType || !IsRecognizedListType(type.Type)))
+                return;
+
+            wrapper = null;
+        }
     }
 
     /// <summary>

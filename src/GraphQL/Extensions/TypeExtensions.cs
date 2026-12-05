@@ -240,7 +240,7 @@ public static class TypeExtensions
         if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Nullable<>))
         {
             type = type.GetGenericArguments()[0];
-            if (mode == TypeMappingMode.InputType && OptionalTypes.IsBuiltInOptionalType(type))
+            if (mode == TypeMappingMode.InputType && OptionalTypes.IsOptionalType(type))
                 throw OptionalTypes.CreateNullableInputWrapperException(type);
             if (!isNullable)
             {
@@ -252,12 +252,11 @@ public static class TypeExtensions
         if (mode == TypeMappingMode.InputType && OptionalTypes.IsOptionalType(type))
         {
             var valueType = type.GetGenericArguments()[0];
-            if (OptionalTypes.IsBuiltInOptionalType(type))
-            {
-                // This overload has no reference nullability annotations. Use the caller's nullability flag.
-                if (Nullable.GetUnderlyingType(valueType) == null && (valueType.IsValueType || !isNullable))
-                    throw OptionalTypes.CreateNonNullableInputValueException(type);
-            }
+            // This overload has no reference nullability annotations. Use the caller's nullability flag
+            // for reference payloads. A nested wrapper would have to be nullable, which is invalid.
+            if (OptionalTypes.IsOptionalType(valueType) ||
+                (Nullable.GetUnderlyingType(valueType) == null && (valueType.IsValueType || !isNullable)))
+                throw OptionalTypes.CreateNonNullableInputValueException(type);
             return GetGraphTypeFromType(valueType, isNullable, mode);
         }
 
@@ -322,7 +321,7 @@ public static class TypeExtensions
         //TODO: rewrite nullability condition in v5
         static bool IsNullableType(Type type, TypeMappingMode mode)
         {
-            while (mode == TypeMappingMode.InputType && OptionalTypes.IsOptionalType(type))
+            if (mode == TypeMappingMode.InputType && OptionalTypes.IsOptionalType(type))
                 type = type.GetGenericArguments()[0];
             return !type.IsValueType || type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Nullable<>);
         }

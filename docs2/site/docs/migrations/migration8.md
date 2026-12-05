@@ -1592,6 +1592,10 @@ public class UpdateUserInput
 
 For this model, `{}` leaves `Name` unspecified, while `{ name: null }` specifies a null value.
 
+When inferring input types, declare the wrapper as non-nullable and its type argument as nullable.
+This applies to `Optional<T>` and registered class or struct wrappers, including wrappers used as
+list elements. For example, `Optional<int?>` and `MyOptional<string?>` are valid declarations.
+
 Register another optional wrapper with an assembly or module `[OptionalType]` attribute. Place it in
 your application or schema assembly, for example in `AssemblyInfo.cs`; the wrapper can come from a
 separate library. The assembly containing the attribute must be loaded before schema construction

@@ -179,15 +179,12 @@ public class AutoRegisteringInputObjectGraphTypeTests
     [InlineData(nameof(FieldTests.OptionalNullableListField), typeof(ListGraphType<GraphQLClrInputTypeReference<string>>))]
     [InlineData(nameof(FieldTests.ListOfOptionalField), typeof(NonNullGraphType<ListGraphType<GraphQLClrInputTypeReference<int>>>))]
     [InlineData(nameof(FieldTests.ArrayOfOptionalField), typeof(NonNullGraphType<ListGraphType<GraphQLClrInputTypeReference<string>>>))]
-    [InlineData(nameof(FieldTests.NestedOptionalField), typeof(GraphQLClrInputTypeReference<string>))]
     [InlineData(nameof(FieldTests.OptionalInputObjectField), typeof(GraphQLClrInputTypeReference<TestClass>))]
-    [InlineData(nameof(FieldTests.CustomOptionalIntField), typeof(NonNullGraphType<GraphQLClrInputTypeReference<int>>))]
     [InlineData(nameof(FieldTests.CustomOptionalNullableIntField), typeof(GraphQLClrInputTypeReference<int>))]
     [InlineData(nameof(FieldTests.CustomOptionalNullableStringField), typeof(GraphQLClrInputTypeReference<string>))]
-    [InlineData(nameof(FieldTests.CustomOptionalClassStringField), typeof(NonNullGraphType<GraphQLClrInputTypeReference<string>>))]
+    [InlineData(nameof(FieldTests.CustomOptionalClassNullableStringField), typeof(GraphQLClrInputTypeReference<string>))]
     [InlineData(nameof(FieldTests.CustomOptionalNullableListField), typeof(ListGraphType<GraphQLClrInputTypeReference<string>>))]
-    [InlineData(nameof(FieldTests.ListOfCustomOptionalField), typeof(NonNullGraphType<ListGraphType<NonNullGraphType<GraphQLClrInputTypeReference<int>>>>))]
-    [InlineData(nameof(FieldTests.NestedCustomOptionalField), typeof(GraphQLClrInputTypeReference<string>))]
+    [InlineData(nameof(FieldTests.ListOfCustomOptionalField), typeof(NonNullGraphType<ListGraphType<GraphQLClrInputTypeReference<int>>>))]
     [InlineData(nameof(FieldTests.NotNullStringWriteOnlyField), typeof(NonNullGraphType<GraphQLClrInputTypeReference<string>>))]
     [InlineData(nameof(FieldTests.NullableStringWriteOnlyField), typeof(GraphQLClrInputTypeReference<string>))]
     [InlineData(nameof(FieldTests.NotNullListNullableStringField), typeof(NonNullGraphType<ListGraphType<GraphQLClrInputTypeReference<string>>>))]
@@ -217,31 +214,40 @@ public class AutoRegisteringInputObjectGraphTypeTests
     }
 
     [Theory]
-    [InlineData(typeof(NullableOptionalIntInput))]
-    [InlineData(typeof(NullableOptionalNullableIntInput))]
-    [InlineData(typeof(NullableOptionalStringInput))]
-    [InlineData(typeof(NullableOptionalNullableStringInput))]
-    [InlineData(typeof(NestedNullableOptionalInput))]
-    public void Field_RejectsNullableOptionalWrapper(Type inputType)
+    [InlineData(typeof(NullableOptionalIntInput), "Optional<T>")]
+    [InlineData(typeof(NullableOptionalNullableIntInput), "Optional<T>")]
+    [InlineData(typeof(NullableOptionalStringInput), "Optional<T>")]
+    [InlineData(typeof(NullableOptionalNullableStringInput), "Optional<T>")]
+    [InlineData(typeof(NestedNullableOptionalInput), "Optional<T>")]
+    [InlineData(typeof(NullableCustomOptionalStructInput), "CustomOptional<T>")]
+    [InlineData(typeof(NullableCustomOptionalClassInput), "CustomOptionalClass<T>")]
+    [InlineData(typeof(NestedNullableCustomOptionalClassInput), "CustomOptionalClass<T>")]
+    [InlineData(typeof(NestedListOfNullableCustomOptionalClassInput), "CustomOptionalClass<T>")]
+    public void Field_RejectsNullableOptionalWrapper(Type inputType, string wrapper)
     {
         var graphType = typeof(AutoRegisteringInputObjectGraphType<>).MakeGenericType(inputType);
         var exception = Should.Throw<TargetInvocationException>(() => Activator.CreateInstance(graphType));
         exception.InnerException.ShouldBeOfType<InvalidOperationException>().Message.ShouldBe(
-            $"Input member '{inputType.Name}.Value' uses a nullable Optional<T> wrapper. Use a single Optional<T> wrapper around the nullable value.");
+            $"Input member '{inputType.Name}.Value' uses a nullable {wrapper} wrapper. Use a single {wrapper} wrapper around the nullable value.");
     }
 
     [Theory]
-    [InlineData(typeof(OptionalIntInput))]
-    [InlineData(typeof(OptionalStringInput))]
-    [InlineData(typeof(NestedOptionalIntInput))]
-    [InlineData(typeof(ListOfOptionalIntInput))]
-    [InlineData(typeof(ListOfOptionalStringInput))]
-    public void Field_RejectsOptionalOfNonNullableType(Type inputType)
+    [InlineData(typeof(OptionalIntInput), "Optional<T>")]
+    [InlineData(typeof(OptionalStringInput), "Optional<T>")]
+    [InlineData(typeof(NestedOptionalIntInput), "Optional<T>")]
+    [InlineData(typeof(ListOfOptionalIntInput), "Optional<T>")]
+    [InlineData(typeof(ListOfOptionalStringInput), "Optional<T>")]
+    [InlineData(typeof(CustomOptionalIntInput), "CustomOptional<T>")]
+    [InlineData(typeof(CustomOptionalClassStringInput), "CustomOptionalClass<T>")]
+    [InlineData(typeof(ListOfCustomOptionalIntInput), "CustomOptional<T>")]
+    [InlineData(typeof(NestedCustomOptionalInput), "CustomOptional<T>")]
+    [InlineData(typeof(NestedListOfCustomOptionalClassStringInput), "CustomOptionalClass<T>")]
+    public void Field_RejectsOptionalOfNonNullableType(Type inputType, string wrapper)
     {
         var graphType = typeof(AutoRegisteringInputObjectGraphType<>).MakeGenericType(inputType);
         var exception = Should.Throw<TargetInvocationException>(() => Activator.CreateInstance(graphType));
         exception.InnerException.ShouldBeOfType<InvalidOperationException>().Message.ShouldBe(
-            $"Input member '{inputType.Name}.Value' requires a nullable type argument for Optional<T>. Use a single Optional<T> wrapper around the nullable value.");
+            $"Input member '{inputType.Name}.Value' requires a nullable type argument for {wrapper}. Use a single {wrapper} wrapper around the nullable value.");
     }
 
     [Fact]
@@ -499,6 +505,51 @@ public class AutoRegisteringInputObjectGraphTypeTests
         public Optional<string?> Value { get; set; }
     }
 
+    private class NullableCustomOptionalStructInput
+    {
+        public CustomOptional<int?>? Value { get; set; }
+    }
+
+    private class NullableCustomOptionalClassInput
+    {
+        public CustomOptionalClass<string?>? Value { get; set; }
+    }
+
+    private class NestedNullableCustomOptionalClassInput
+    {
+        public Optional<CustomOptionalClass<string?>?> Value { get; set; }
+    }
+
+    private class NestedListOfNullableCustomOptionalClassInput
+    {
+        public List<List<CustomOptionalClass<int?>?>> Value { get; set; } = null!;
+    }
+
+    private class CustomOptionalIntInput
+    {
+        public CustomOptional<int> Value { get; set; }
+    }
+
+    private class CustomOptionalClassStringInput
+    {
+        public CustomOptionalClass<string> Value { get; set; } = null!;
+    }
+
+    private class ListOfCustomOptionalIntInput
+    {
+        public List<CustomOptional<int>> Value { get; set; } = null!;
+    }
+
+    private class NestedCustomOptionalInput
+    {
+        public CustomOptional<CustomOptionalClass<string?>> Value { get; set; }
+    }
+
+    private class NestedListOfCustomOptionalClassStringInput
+    {
+        public List<List<CustomOptionalClass<string>>> Value { get; set; } = null!;
+    }
+
     private class FieldTests
     {
         [Name("Test1")]
@@ -544,15 +595,12 @@ public class AutoRegisteringInputObjectGraphTypeTests
         public Optional<List<string?>?> OptionalNullableListField { get; set; }
         public List<Optional<int?>> ListOfOptionalField { get; set; } = null!;
         public Optional<string?>[] ArrayOfOptionalField { get; set; } = null!;
-        public Optional<CustomOptionalClass<string?>?> NestedOptionalField { get; set; }
         public Optional<TestClass?> OptionalInputObjectField { get; set; }
-        public CustomOptional<int> CustomOptionalIntField { get; set; }
         public CustomOptional<int?> CustomOptionalNullableIntField { get; set; }
         public CustomOptional<string?> CustomOptionalNullableStringField { get; set; }
-        public CustomOptionalClass<string> CustomOptionalClassStringField { get; set; } = null!;
+        public CustomOptionalClass<string?> CustomOptionalClassNullableStringField { get; set; } = null!;
         public CustomOptionalClass<List<string?>?> CustomOptionalNullableListField { get; set; } = null!;
-        public List<CustomOptional<int>> ListOfCustomOptionalField { get; set; } = null!;
-        public CustomOptional<CustomOptionalClass<string?>> NestedCustomOptionalField { get; set; }
+        public List<CustomOptional<int?>> ListOfCustomOptionalField { get; set; } = null!;
         public string NotNullStringWriteOnlyField { set { } }
         public string? NullableStringWriteOnlyField { set { } }
         public List<string?> NotNullListNullableStringField { get; set; } = null!;
