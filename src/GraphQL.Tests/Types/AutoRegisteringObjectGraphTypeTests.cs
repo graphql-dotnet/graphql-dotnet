@@ -179,6 +179,11 @@ public class AutoRegisteringObjectGraphTypeTests
     [InlineData(nameof(FieldTests.NotNullStringGetOnlyField), typeof(NonNullGraphType<GraphQLClrOutputTypeReference<string>>))]
     [InlineData(nameof(FieldTests.NullableStringGetOnlyField), typeof(GraphQLClrOutputTypeReference<string>))]
     [InlineData(nameof(FieldTests.NullableStringField), typeof(GraphQLClrOutputTypeReference<string>))]
+    [InlineData(nameof(FieldTests.OptionalStringField), typeof(NonNullGraphType<GraphQLClrOutputTypeReference<Optional<string>>>))]
+    [InlineData(nameof(FieldTests.OptionalListField), typeof(NonNullGraphType<GraphQLClrOutputTypeReference<Optional<List<string>>>>))]
+    [InlineData(nameof(FieldTests.ListOfOptionalField), typeof(NonNullGraphType<ListGraphType<NonNullGraphType<GraphQLClrOutputTypeReference<Optional<string>>>>>))]
+    [InlineData(nameof(FieldTests.CustomOptionalStringField), typeof(NonNullGraphType<GraphQLClrOutputTypeReference<CustomOptional<string>>>))]
+    [InlineData(nameof(FieldTests.CustomOptionalClassField), typeof(NonNullGraphType<GraphQLClrOutputTypeReference<CustomOptionalClass<string>>>))]
     [InlineData(nameof(FieldTests.NotNullListNullableStringField), typeof(NonNullGraphType<ListGraphType<GraphQLClrOutputTypeReference<string>>>))]
     [InlineData(nameof(FieldTests.NotNullListNotNullStringField), typeof(NonNullGraphType<ListGraphType<NonNullGraphType<GraphQLClrOutputTypeReference<string>>>>))]
     [InlineData(nameof(FieldTests.NullableListNullableStringField), typeof(ListGraphType<GraphQLClrOutputTypeReference<string>>))]
@@ -208,6 +213,42 @@ public class AutoRegisteringObjectGraphTypeTests
         var graphType = new AutoRegisteringObjectGraphType<FieldTests>();
         var fieldType = graphType.Fields.Find(fieldName).ShouldNotBeNull();
         fieldType.Type.ShouldBe(expectedGraphType);
+    }
+
+    [Fact]
+    public Task OptionalNullableString_RegistersAndResolvesOutputFields()
+        => VerifyOptionalOutputFields<string?>("StringOptional", typeof(StringGraphType), "hello");
+
+    [Fact]
+    public Task OptionalNullableInt_RegistersAndResolvesOutputFields()
+        => VerifyOptionalOutputFields<int?>("Int32NullableOptional", typeof(IntGraphType), 42);
+
+    private static async Task VerifyOptionalOutputFields<T>(string expectedGraphTypeName, Type expectedValueType, T suppliedValue)
+    {
+        var graphType = new AutoRegisteringObjectGraphType<Optional<T>>();
+        using var schema = new Schema { Query = graphType };
+        schema.Initialize();
+
+        graphType.Name.ShouldBe(expectedGraphTypeName);
+        graphType.Fields.Select(field => field.Name).ShouldBe(["isSpecified", "value"], ignoreOrder: true);
+        graphType.Fields.Find("isSpecified").ShouldNotBeNull().ResolvedType.ShouldBeOfType<NonNullGraphType<BooleanGraphType>>();
+        var valueField = graphType.Fields.Find("value").ShouldNotBeNull();
+        valueField.ResolvedType.ShouldBeOfType(expectedValueType);
+        (valueField.Arguments?.Count ?? 0).ShouldBe(0);
+
+        await VerifyResponse(default, false, null);
+        await VerifyResponse(new Optional<T>(default!), true, null);
+        await VerifyResponse(new Optional<T>(suppliedValue), true, suppliedValue);
+
+        async Task VerifyResponse(Optional<T> root, bool isSpecified, object? value)
+        {
+            var result = await schema.ExecuteAsync(options =>
+            {
+                options.Root = root;
+                options.Query = "{ isSpecified value }";
+            });
+            result.ShouldBeSimilarTo(new { data = new { isSpecified, value } });
+        }
     }
 
     [Fact]
@@ -741,6 +782,11 @@ public class AutoRegisteringObjectGraphTypeTests
         public int? NullableIntField { get; set; }
         public string NotNullStringField { get; set; } = null!;
         public string? NullableStringField { get; set; }
+        public Optional<string?> OptionalStringField { get; set; }
+        public Optional<List<string?>?> OptionalListField { get; set; }
+        public List<Optional<string?>> ListOfOptionalField { get; set; } = null!;
+        public CustomOptional<string?> CustomOptionalStringField { get; set; }
+        public CustomOptionalClass<string?> CustomOptionalClassField { get; set; } = null!;
         public string NotNullStringGetOnlyField => null!;
         public string? NullableStringGetOnlyField => null!;
         public List<string?> NotNullListNullableStringField { get; set; } = null!;

@@ -197,6 +197,23 @@ public class GetGraphTypeFromTypeTests
     [InlineData(typeof(ListGraphType<IntGraphType>), false, TypeMappingMode.OutputType, null)]
     //input mapping mode
     [InlineData(typeof(int), true, TypeMappingMode.InputType, typeof(GraphQLClrInputTypeReference<int>))]
+    [InlineData(typeof(Optional<int?>), true, TypeMappingMode.InputType, typeof(GraphQLClrInputTypeReference<int>))]
+    [InlineData(typeof(Optional<int?>), false, TypeMappingMode.InputType, null)]
+    [InlineData(typeof(Optional<string>), true, TypeMappingMode.InputType, typeof(GraphQLClrInputTypeReference<string>))]
+    [InlineData(typeof(Optional<List<int>>), true, TypeMappingMode.InputType, typeof(ListGraphType<NonNullGraphType<GraphQLClrInputTypeReference<int>>>))]
+    [InlineData(typeof(List<Optional<int?>>), true, TypeMappingMode.InputType, typeof(ListGraphType<GraphQLClrInputTypeReference<int>>))]
+    [InlineData(typeof(Optional<string>[]), true, TypeMappingMode.InputType, typeof(ListGraphType<GraphQLClrInputTypeReference<string>>))]
+    [InlineData(typeof(Optional<int>), false, TypeMappingMode.OutputType, typeof(NonNullGraphType<GraphQLClrOutputTypeReference<Optional<int>>>))]
+    [InlineData(typeof(List<Optional<string>>), true, TypeMappingMode.OutputType, typeof(ListGraphType<NonNullGraphType<GraphQLClrOutputTypeReference<Optional<string>>>>))]
+    [InlineData(typeof(Optional<int>), true, TypeMappingMode.UseBuiltInScalarMappings, null)]
+    [InlineData(typeof(CustomOptional<int?>), true, TypeMappingMode.InputType, typeof(GraphQLClrInputTypeReference<int>))]
+    [InlineData(typeof(CustomOptional<int?>), false, TypeMappingMode.InputType, null)]
+    [InlineData(typeof(CustomOptionalClass<string>), true, TypeMappingMode.InputType, typeof(GraphQLClrInputTypeReference<string>))]
+    [InlineData(typeof(CustomOptionalClass<List<int>>), true, TypeMappingMode.InputType, typeof(ListGraphType<NonNullGraphType<GraphQLClrInputTypeReference<int>>>))]
+    [InlineData(typeof(List<CustomOptionalClass<int?>>), true, TypeMappingMode.InputType, typeof(ListGraphType<GraphQLClrInputTypeReference<int>>))]
+    [InlineData(typeof(CustomOptional<string>[]), true, TypeMappingMode.InputType, typeof(ListGraphType<GraphQLClrInputTypeReference<string>>))]
+    [InlineData(typeof(CustomOptional<int>), false, TypeMappingMode.OutputType, typeof(NonNullGraphType<GraphQLClrOutputTypeReference<CustomOptional<int>>>))]
+    [InlineData(typeof(CustomOptionalClass<string>), true, TypeMappingMode.OutputType, typeof(GraphQLClrOutputTypeReference<CustomOptionalClass<string>>))]
     //data loader compatibility
     [InlineData(typeof(IDataLoaderResult), true, TypeMappingMode.UseBuiltInScalarMappings, null)]
     [InlineData(typeof(IDataLoaderResult), true, TypeMappingMode.OutputType, typeof(GraphQLClrOutputTypeReference<object>))]
@@ -256,6 +273,29 @@ public class GetGraphTypeFromTypeTests
         {
             type.GetGraphTypeFromType(nullable, typeMappingMode).ShouldBe(expectedType);
         }
+    }
+
+    [Theory]
+    [InlineData(typeof(Optional<int>), false, "requires a nullable type argument")]
+    [InlineData(typeof(Optional<int>), true, "requires a nullable type argument")]
+    [InlineData(typeof(Optional<string>), false, "requires a nullable type argument")]
+    [InlineData(typeof(Optional<Optional<int?>>), true, "requires a nullable type argument")]
+    [InlineData(typeof(Optional<Optional<string>>), true, "requires a nullable type argument")]
+    [InlineData(typeof(List<Optional<int>>), true, "requires a nullable type argument")]
+    [InlineData(typeof(List<Optional<int>[]>), true, "requires a nullable type argument")]
+    [InlineData(typeof(Optional<string>?), true, "nullable Optional<T> wrapper")]
+    [InlineData(typeof(Optional<Optional<int?>?>), true, "nullable Optional<T> wrapper")]
+    [InlineData(typeof(List<Optional<string>?>), true, "nullable Optional<T> wrapper")]
+    [InlineData(typeof(CustomOptional<int>), false, "requires a nullable type argument for CustomOptional<T>")]
+    [InlineData(typeof(CustomOptionalClass<string>), false, "requires a nullable type argument for CustomOptionalClass<T>")]
+    [InlineData(typeof(CustomOptional<int?>?), true, "nullable CustomOptional<T> wrapper")]
+    [InlineData(typeof(Optional<CustomOptionalClass<string>>), true, "requires a nullable type argument for Optional<T>")]
+    [InlineData(typeof(CustomOptionalClass<CustomOptional<string>>), true, "requires a nullable type argument for CustomOptionalClass<T>")]
+    [InlineData(typeof(CustomOptionalClass<CustomOptionalClass<string>>), true, "requires a nullable type argument for CustomOptionalClass<T>")]
+    public void GetGraphTypeFromType_RejectsInvalidOptionalInputTypes(Type type, bool nullable, string reason)
+    {
+        Should.Throw<InvalidOperationException>(() => type.GetGraphTypeFromType(nullable, TypeMappingMode.InputType))
+            .Message.ShouldContain(reason);
     }
 
     [Theory]
