@@ -1618,6 +1618,9 @@ public class MyOptional<T>
 }
 ```
 
+When `Optional<T>` is auto-registered as an output type, it exposes `isSpecified` and `value`.
+For a nullable `T`, `value` resolves to `null` when `isSpecified` is `false`.
+
 ## Breaking Changes
 
 ### 1. Query type is required

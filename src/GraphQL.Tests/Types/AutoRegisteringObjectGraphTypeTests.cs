@@ -216,6 +216,42 @@ public class AutoRegisteringObjectGraphTypeTests
     }
 
     [Fact]
+    public Task OptionalNullableString_RegistersAndResolvesOutputFields()
+        => VerifyOptionalOutputFields<string?>("StringOptional", typeof(StringGraphType), "hello");
+
+    [Fact]
+    public Task OptionalNullableInt_RegistersAndResolvesOutputFields()
+        => VerifyOptionalOutputFields<int?>("Int32NullableOptional", typeof(IntGraphType), 42);
+
+    private static async Task VerifyOptionalOutputFields<T>(string expectedGraphTypeName, Type expectedValueType, T suppliedValue)
+    {
+        var graphType = new AutoRegisteringObjectGraphType<Optional<T>>();
+        using var schema = new Schema { Query = graphType };
+        schema.Initialize();
+
+        graphType.Name.ShouldBe(expectedGraphTypeName);
+        graphType.Fields.Select(field => field.Name).ShouldBe(["isSpecified", "value"], ignoreOrder: true);
+        graphType.Fields.Find("isSpecified").ShouldNotBeNull().ResolvedType.ShouldBeOfType<NonNullGraphType<BooleanGraphType>>();
+        var valueField = graphType.Fields.Find("value").ShouldNotBeNull();
+        valueField.ResolvedType.ShouldBeOfType(expectedValueType);
+        (valueField.Arguments?.Count ?? 0).ShouldBe(0);
+
+        await VerifyResponse(default, false, null);
+        await VerifyResponse(new Optional<T>(default!), true, null);
+        await VerifyResponse(new Optional<T>(suppliedValue), true, suppliedValue);
+
+        async Task VerifyResponse(Optional<T> root, bool isSpecified, object? value)
+        {
+            var result = await schema.ExecuteAsync(options =>
+            {
+                options.Root = root;
+                options.Query = "{ isSpecified value }";
+            });
+            result.ShouldBeSimilarTo(new { data = new { isSpecified, value } });
+        }
+    }
+
+    [Fact]
     public void Field_RemovesAsyncSuffix()
     {
         var graphType = new AutoRegisteringObjectGraphType<FieldTests>();

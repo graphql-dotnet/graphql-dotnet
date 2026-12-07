@@ -707,9 +707,12 @@ namespace GraphQL
     {
         public Optional(T value) { }
         public bool IsSpecified { get; }
+        [GraphQL.Ignore]
         public T Value { get; }
+        [GraphQL.OutputName("Value")]
         [return: System.Diagnostics.CodeAnalysis.MaybeNull]
         public T GetValueOrDefault() { }
+        [GraphQL.Ignore]
         public T GetValueOrDefault(T defaultValue) { }
         public static GraphQL.Optional<T> op_Implicit(T value) { }
     }

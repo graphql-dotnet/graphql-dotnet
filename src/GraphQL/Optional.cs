@@ -18,6 +18,7 @@ public readonly struct Optional<T>
     /// Gets the specified value.
     /// </summary>
     /// <exception cref="InvalidOperationException">No value was specified.</exception>
+    [Ignore]
     public T Value => IsSpecified
         ? _value
         : throw new InvalidOperationException("Optional object must have a value.");
@@ -36,12 +37,14 @@ public readonly struct Optional<T>
     /// Returns the specified value, or the default value of <typeparamref name="T"/> if unspecified.
     /// </summary>
     [return: MaybeNull]
+    [OutputName(nameof(Value))]
     public T GetValueOrDefault() => _value;
 
     /// <summary>
     /// Returns the specified value, or <paramref name="defaultValue"/> if unspecified.
     /// </summary>
     /// <param name="defaultValue">The value to return if no value was specified.</param>
+    [Ignore]
     public T GetValueOrDefault(T defaultValue) => IsSpecified ? _value : defaultValue;
 
     /// <summary>
