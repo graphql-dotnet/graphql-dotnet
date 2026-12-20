@@ -234,8 +234,11 @@ public class AutoRegisteringInputObjectGraphTypeTests
     [Theory]
     [InlineData(typeof(OptionalIntInput), "Optional<T>")]
     [InlineData(typeof(OptionalStringInput), "Optional<T>")]
+    [InlineData(typeof(OptionalIntInputWithNullableDisabled), "Optional<T>")]
+    [InlineData(typeof(NestedOptionalClassInputWithNullableDisabled), "CustomOptionalClass<T>")]
     [InlineData(typeof(NestedOptionalIntInput), "Optional<T>")]
     [InlineData(typeof(ListOfOptionalIntInput), "Optional<T>")]
+    [InlineData(typeof(GenericListOfOptionalInput<int>), "Optional<T>")]
     [InlineData(typeof(ListOfOptionalStringInput), "Optional<T>")]
     [InlineData(typeof(CustomOptionalIntInput), "CustomOptional<T>")]
     [InlineData(typeof(CustomOptionalClassStringInput), "CustomOptionalClass<T>")]
@@ -247,7 +250,7 @@ public class AutoRegisteringInputObjectGraphTypeTests
         var graphType = typeof(AutoRegisteringInputObjectGraphType<>).MakeGenericType(inputType);
         var exception = Should.Throw<TargetInvocationException>(() => Activator.CreateInstance(graphType));
         exception.InnerException.ShouldBeOfType<InvalidOperationException>().Message.ShouldBe(
-            $"Input member '{inputType.Name}.Value' requires a nullable type argument for {wrapper}. Use a single {wrapper} wrapper around the nullable value.");
+            $"Input member '{inputType.GetFriendlyName()}.Value' requires a nullable type argument for {wrapper}. Use a single {wrapper} wrapper around the nullable value.");
     }
 
     [Fact]
@@ -259,6 +262,20 @@ public class AutoRegisteringInputObjectGraphTypeTests
 
         var supplied = graphType.ParseDictionary("""{"value":null}""".ToDictionary())
             .ShouldBeOfType<OptionalNullableStringInput>().Value;
+        supplied.IsSpecified.ShouldBeTrue();
+        supplied.Value.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Field_OptionalStringWithNullableDisabledDistinguishesOmittedFromExplicitNull()
+    {
+        var graphType = new AutoRegisteringInputObjectGraphType<OptionalStringInputWithNullableDisabled>();
+        graphType.Fields.Find("Value").ShouldNotBeNull().Type.ShouldBe(typeof(GraphQLClrInputTypeReference<string>));
+
+        TestParse<OptionalStringInputWithNullableDisabled>(graphType, "{}").Value.IsSpecified.ShouldBeFalse();
+
+        var supplied = graphType.ParseDictionary("""{"value":null}""".ToDictionary())
+            .ShouldBeOfType<OptionalStringInputWithNullableDisabled>().Value;
         supplied.IsSpecified.ShouldBeTrue();
         supplied.Value.ShouldBeNull();
     }
@@ -504,6 +521,32 @@ public class AutoRegisteringInputObjectGraphTypeTests
     {
         public Optional<string?> Value { get; set; }
     }
+
+#nullable disable
+    private class OptionalStringInputWithNullableDisabled
+    {
+        public Optional<string> Value { get; set; }
+    }
+
+    private class OptionalIntInputWithNullableDisabled
+    {
+        public Optional<int> Value { get; set; }
+    }
+
+    private class NestedOptionalClassInputWithNullableDisabled
+    {
+        public CustomOptionalClass<CustomOptionalClass<string>> Value { get; set; }
+    }
+
+    private class GenericListOfOptionalInput<T>
+    {
+#nullable enable
+        public List<Optional<T>> Value { get; set; } = new();
+
+        // A second annotated property makes the compiler emit the nullable context on the type.
+        public string Label { get; set; } = "";
+    }
+#nullable restore
 
     private class NullableCustomOptionalStructInput
     {

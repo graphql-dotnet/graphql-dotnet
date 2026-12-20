@@ -242,24 +242,40 @@ public class TypeInformation
     private void ValidateOptionalInputTypes(List<(Type Type, NullabilityState Nullable)> typeTree)
     {
         // Check through nested lists before CLR-only mapping loses their reference annotations.
-        Type? wrapper = null;
-        foreach (var type in typeTree)
+        Type? previousWrapper = null;
+        foreach (var (type, nullability) in typeTree)
         {
-            if (wrapper != null && type.Nullable != NullabilityState.Nullable)
-                throw OptionalTypes.CreateNonNullableInputValueException(wrapper, MemberInfo);
-
-            if (OptionalTypes.IsOptionalType(type.Type))
+            if (OptionalTypes.IsOptionalType(type))
             {
-                if (type.Nullable == NullabilityState.Nullable)
-                    throw OptionalTypes.CreateNullableInputWrapperException(type.Type, MemberInfo);
-                wrapper = type.Type;
+                // Reject Optional<int?>? because the wrapper already represents omission.
+                if (nullability == NullabilityState.Nullable)
+                    throw OptionalTypes.CreateNullableInputWrapperException(type, MemberInfo);
+
+                // Reject Optional<Optional<int?>> because both wrappers would track omission of the same value.
+                if (previousWrapper != null)
+                    throw OptionalTypes.CreateNonNullableInputValueException(previousWrapper, MemberInfo);
+
+                previousWrapper = type;
                 continue;
             }
 
-            if (!type.Type.IsArray && (!type.Type.IsGenericType || !IsRecognizedListType(type.Type)))
+            // Reject Optional<T> with a non-nullable T so an explicit null can be preserved.
+            if (previousWrapper != null)
+            {
+                // .NET 6 can report Unknown for T in List<Optional<T>> on a generic model closed over int.
+                // Allow Unknown for reference values such as string under #nullable disable.
+                var canBeNull = nullability == NullabilityState.Nullable ||
+                    (nullability == NullabilityState.Unknown && !type.IsValueType);
+                if (!canBeNull)
+                    throw OptionalTypes.CreateNonNullableInputValueException(previousWrapper, MemberInfo);
+            }
+
+            var isList = type.IsArray || (type.IsGenericType && IsRecognizedListType(type));
+            if (!isList)
                 return;
 
-            wrapper = null;
+            // In Optional<List<Optional<int?>>?>, the outer wrapper applies to the list and the inner one to each element.
+            previousWrapper = null;
         }
     }
 
