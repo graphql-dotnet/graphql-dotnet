@@ -77,7 +77,7 @@ public static class ValueConverterExtensions
     /// will have 'FirstName' key but its value should be set to 'FName' property of created object.
     /// </param>
     /// <param name="valueConverter">The value converter instance to use for type conversions.</param>
-    /// <remarks>There is special handling for strings, IEnumerable&lt;T&gt;, Nullable&lt;T&gt;, and Enum.</remarks>
+    /// <remarks>There is special handling for strings, IEnumerable&lt;T&gt;, Nullable&lt;T&gt;, optional wrappers, and Enum.</remarks>
     public static object? GetPropertyValue(this IValueConverter valueConverter, object? propertyValue, Type fieldType, IGraphType mappedType)
     {
         if (mappedType == null)
@@ -89,11 +89,19 @@ public static class ValueConverterExtensions
                 ?? throw new InvalidOperationException("ResolvedType not set for non-null graph type.");
         }
 
-        // Short-circuit conversion if the property value already of the right type
-        if (propertyValue == null || fieldType == typeof(object) || fieldType.IsInstanceOfType(propertyValue))
-        {
+        // Short-circuit conversion if the property value is already of the right type.
+        if (fieldType == typeof(object) || fieldType.IsInstanceOfType(propertyValue))
             return propertyValue;
+
+        // A supplied null is still specified; only a missing dictionary key leaves an optional unset.
+        if (OptionalTypes.IsOptionalType(fieldType))
+        {
+            var valueType = fieldType.GetGenericArguments()[0];
+            return OptionalTypes.GetValueConstructor(fieldType).Invoke([valueConverter.GetPropertyValue(propertyValue, valueType, mappedType)]);
         }
+
+        if (propertyValue == null)
+            return null;
 
         if (valueConverter.TryConvertTo(propertyValue, fieldType, out object? result))
             return result;
@@ -115,7 +123,9 @@ public static class ValueConverterExtensions
             for (int i = 0; i < objectArray.Length; ++i)
             {
                 var listItem = objectArray[i];
-                objectArray[i] = listItem == null ? null : valueConverter.GetPropertyValue(listItem, underlyingType, itemGraphType);
+                objectArray[i] = listItem == null && !OptionalTypes.IsOptionalType(underlyingType)
+                    ? null
+                    : valueConverter.GetPropertyValue(listItem, underlyingType, itemGraphType);
             }
 
             return listConverter.Convert(objectArray);
