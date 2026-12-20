@@ -1,5 +1,6 @@
 #nullable enable
 
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using GraphQL.Types;
 using GraphQLParser.AST;
@@ -534,6 +535,34 @@ public class InputObjectGraphTypeTests
     }
 
     [Theory]
+    [InlineData("{}", "unspecified")]
+    [InlineData("{ count: null }", "0")]
+    [InlineData("{ count: 0 }", "0")]
+    [InlineData("{ count: 42 }", "42")]
+    public async Task explicitly_mapped_optional_int_returns_zero_for_null(string input, string expected)
+    {
+        var inputType = new InputObjectGraphType<OptionalIntInput>();
+        inputType.Field(x => x.Count, type: typeof(IntGraphType));
+        var queryType = new ObjectGraphType { Name = "Query" };
+        queryType.Field<StringGraphType>("test")
+            .Arguments(new QueryArguments(new QueryArgument(inputType) { Name = "input" }))
+            .Resolve(context =>
+            {
+                var count = context.GetArgument<OptionalIntInput>("input").Count;
+                return count.IsSpecified ? count.Value.ToString(CultureInfo.InvariantCulture) : "unspecified";
+            });
+        using var schema = new Schema { Query = queryType };
+
+        var result = await schema.ExecuteAsync(options =>
+        {
+            options.ThrowOnUnhandledException = true;
+            options.Query = "{ test(input: " + input + ") }";
+        });
+
+        result.ShouldBeSimilarTo($$$"""{"data":{"test":"{{{expected}}}"}}""");
+    }
+
+    [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]
     [InlineData(true, false)]
@@ -746,5 +775,10 @@ public class InputObjectGraphTypeTests
     private class OptionalExecutionInput : OptionalChildInput
     {
         public Optional<string?> Defaulted { get; set; }
+    }
+
+    private class OptionalIntInput
+    {
+        public Optional<int> Count { get; set; }
     }
 }
