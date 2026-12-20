@@ -120,6 +120,61 @@ public class AotSchemaGeneratorTests
     }
 
     [Fact]
+    public async Task RegistersClosedOptionalConvertersForInputMembers()
+    {
+        const string source =
+            """
+            #nullable enable
+            using System.Collections.Generic;
+            using GraphQL;
+            using GraphQL.Types;
+
+            [module: OptionalType(typeof(Sample.CustomOptional<>))]
+
+            namespace Sample;
+
+            public class Child
+            {
+                public int? Count { get; init; }
+            }
+
+            public sealed class CustomOptional<TValue> where TValue : class?
+            {
+                public CustomOptional() { }
+                public CustomOptional(TValue value) { }
+                public CustomOptional(object value) => throw new System.InvalidOperationException();
+            }
+
+            public class MyInput
+            {
+                public Optional<int?> Count { get; init; }
+                public Optional<List<Optional<Child?>>?> Children { get; init; }
+                public Optional<HashSet<Optional<int?>>?> Counts { get; init; }
+
+                [InputType<ComplexScalarGraphType>]
+                public CustomOptional<object?> Custom { get; init; } = new();
+            }
+
+            [AotInputType<MyInput>]
+            public partial class MySchema : AotSchema
+            {
+            }
+            """;
+
+        var output = await VerifySG.GetGeneratorOutputAsync(source);
+
+        output.ShouldStartWith("// SUCCESS:");
+        output.ShouldContain("RegisterOptionalConverter<global::GraphQL.Optional<int?>, int?>");
+        output.ShouldContain("RegisterOptionalConverter<global::GraphQL.Optional<global::Sample.Child>, global::Sample.Child>");
+        output.ShouldContain("RegisterOptionalConverter<global::Sample.CustomOptional<object>, object>");
+        output.ShouldContain("where @TValue : class? => new(value);");
+        output.ShouldContain("values => new global::System.Collections.Generic.List<global::GraphQL.Optional<global::Sample.Child>>(");
+        output.ShouldContain("values => new global::System.Collections.Generic.HashSet<global::GraphQL.Optional<int?>>(");
+        output.ShouldContain("RegisterTypeMapping(typeof(global::Sample.Child)");
+        output.ShouldContain("GetUnspecifiedPropertyValue(valueConverter, typeof(TFieldType))");
+    }
+
+    [Fact]
     public async Task GeneratesPartialClass_ForOutputType()
     {
         const string source =

@@ -246,7 +246,7 @@ public static class InputGraphTypeGenerator
                         var memberIndex = GetMemberIndex(inputGraphType, param.MemberName);
                         var member = inputGraphType.Members[memberIndex];
                         var comma = i < inputGraphType.ConstructorParameters.Count - 1 ? "," : "";
-                        sb.AppendLine($"ParseField<{member.FullyQualifiedTypeName}>(_fields[{memberIndex}]){comma}");
+                        sb.AppendLine($"{GetParseFieldCall(member, memberIndex)}{comma}");
                     }
                 }
 
@@ -264,7 +264,7 @@ public static class InputGraphTypeGenerator
                             var memberIndex = nonConstructorMembers[i];
                             var member = inputGraphType.Members[memberIndex];
                             var comma = i < nonConstructorMembers.Count - 1 ? "," : "";
-                            sb.AppendLine($"{member.MemberName} = ParseField<{member.FullyQualifiedTypeName}>(_fields[{memberIndex}]){comma}");
+                            sb.AppendLine($"{member.MemberName} = {GetParseFieldCall(member, memberIndex)}{comma}");
                         }
                     }
 
@@ -288,7 +288,7 @@ public static class InputGraphTypeGenerator
                     {
                         var member = inputGraphType.Members[i];
                         var comma = i < inputGraphType.Members.Count - 1 ? "," : "";
-                        sb.AppendLine($"{member.MemberName} = ParseField<{member.FullyQualifiedTypeName}>(_fields[{i}]){comma}");
+                        sb.AppendLine($"{member.MemberName} = {GetParseFieldCall(member, i)}{comma}");
                     }
                 }
 
@@ -296,7 +296,10 @@ public static class InputGraphTypeGenerator
             }
 
             sb.AppendLine();
-            sb.AppendLine("TFieldType ParseField<TFieldType>(global::GraphQL.Types.FieldType fieldType)");
+            var hasOptionalMembers = inputGraphType.Members.Any(member => member.IsOptional);
+            sb.AppendLine(hasOptionalMembers
+                ? "TFieldType ParseField<TFieldType>(global::GraphQL.Types.FieldType fieldType, bool isOptional = false)"
+                : "TFieldType ParseField<TFieldType>(global::GraphQL.Types.FieldType fieldType)");
             sb.AppendLine("{");
             using (sb.Indent())
             {
@@ -307,7 +310,9 @@ public static class InputGraphTypeGenerator
                     sb.AppendLine("return (TFieldType)global::GraphQL.ValueConverterExtensions.GetPropertyValue(valueConverter, fieldValue, typeof(TFieldType), fieldType.ResolvedType!)!;");
                 }
                 sb.AppendLine("}");
-                sb.AppendLine("return default!;");
+                sb.AppendLine(hasOptionalMembers
+                    ? "return isOptional ? (TFieldType)global::GraphQL.ValueConverterExtensions.GetUnspecifiedPropertyValue(valueConverter, typeof(TFieldType))! : default!;"
+                    : "return default!;");
             }
             sb.AppendLine("}");
         }
@@ -315,6 +320,9 @@ public static class InputGraphTypeGenerator
         sb.AppendLine("}");
         sb.AppendLine();
     }
+
+    private static string GetParseFieldCall(InputMemberData member, int index)
+        => $"ParseField<{member.FullyQualifiedTypeName}>(_fields[{index}]{(member.IsOptional ? ", isOptional: true" : "")})";
 
     private static void GenerateIsValidDefaultMethod(
         SourceBuilder sb,

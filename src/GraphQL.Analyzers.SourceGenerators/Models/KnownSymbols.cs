@@ -66,6 +66,12 @@ public record class KnownSymbols
     public INamedTypeSymbol? AutoRegisteringInputObjectGraphType { get; init; }
     public INamedTypeSymbol? AutoRegisteringInterfaceGraphType { get; init; }
 
+    internal ImmutableArray<INamedTypeSymbol> OptionalTypes { get; init; } = ImmutableArray<INamedTypeSymbol>.Empty;
+
+    internal bool IsOptionalType(ITypeSymbol? type)
+        => type is INamedTypeSymbol { Arity: 1 } namedType &&
+            OptionalTypes.Contains(namedType.OriginalDefinition, SymbolEqualityComparer.Default);
+
     /// <summary>
     /// Built-in scalar type mappings from CLR types to GraphTypes, matching BuiltInScalarMappingProvider.
     /// Each tuple contains (CLR type symbol, GraphType symbol).

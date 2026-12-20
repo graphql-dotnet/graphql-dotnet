@@ -147,8 +147,46 @@ public static class KnownSymbolsProvider
             AutoRegisteringObjectGraphType = compilation.GetTypeByMetadataName(Constants.TypeNames.AUTO_REGISTERING_OBJECT_GRAPH_TYPE),
             AutoRegisteringInputObjectGraphType = compilation.GetTypeByMetadataName(Constants.TypeNames.AUTO_REGISTERING_INPUT_OBJECT_GRAPH_TYPE),
             AutoRegisteringInterfaceGraphType = compilation.GetTypeByMetadataName(Constants.TypeNames.AUTO_REGISTERING_INTERFACE_GRAPH_TYPE),
+            OptionalTypes = GetOptionalTypes(compilation),
             BuiltInScalarMappings = builtInMappings.ToImmutableArray(),
             BuiltInScalars = builtInScalars.Where(x => x != null).Select(x => x!).ToImmutableArray(),
         };
+    }
+
+    private static ImmutableArray<INamedTypeSymbol> GetOptionalTypes(Compilation compilation)
+    {
+        var optionalTypes = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
+        if (compilation.GetTypeByMetadataName(Constants.TypeNames.OPTIONAL_T) is { } builtInOptional)
+            optionalTypes.Add(builtInOptional);
+
+        var attributeType = compilation.GetTypeByMetadataName(Constants.AttributeNames.OPTIONAL_TYPE_ATTRIBUTE);
+        if (attributeType != null)
+        {
+            AddAssemblyOptionalTypes(compilation.Assembly);
+            foreach (var assembly in compilation.SourceModule.ReferencedAssemblySymbols)
+                AddAssemblyOptionalTypes(assembly);
+        }
+
+        return optionalTypes.ToImmutableArray();
+
+        void AddAssemblyOptionalTypes(IAssemblySymbol assembly)
+        {
+            AddOptionalTypes(assembly.GetAttributes());
+            foreach (var module in assembly.Modules)
+                AddOptionalTypes(module.GetAttributes());
+        }
+
+        void AddOptionalTypes(ImmutableArray<AttributeData> attributes)
+        {
+            foreach (var attribute in attributes)
+            {
+                if (SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, attributeType) &&
+                    attribute.ConstructorArguments.Length == 1 &&
+                    attribute.ConstructorArguments[0].Value is INamedTypeSymbol { Arity: 1, IsUnboundGenericType: true } type)
+                {
+                    optionalTypes.Add(type.OriginalDefinition);
+                }
+            }
+        }
     }
 }

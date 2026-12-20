@@ -18,9 +18,10 @@ public class ValueConverter : ValueConverterBase
     /// <summary>
     /// Register built-in conversions. This list is expected to grow over time.
     /// </summary>
-    [RequiresUnreferencedCode("Creates list and array types dynamically as needed.")]
+    [RequiresUnreferencedCode("Uses reflection to construct collections, input objects, and optional wrappers.")]
     [RequiresDynamicCode("Creates list and array types dynamically as needed.")]
     public ValueConverter()
+        : base(static wrapperType => new ReflectionOptionalConverter(wrapperType))
     {
         RegisterScalarConversions();
 

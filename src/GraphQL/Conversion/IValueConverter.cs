@@ -24,6 +24,12 @@ public interface IValueConverter
     public IListConverter GetListConverter(Type listType);
 
     /// <summary>
+    /// Returns the converter for a closed optional wrapper type.
+    /// </summary>
+    /// <param name="wrapperType">The closed CLR type of the optional wrapper.</param>
+    public IOptionalConverter GetOptionalConverter(Type wrapperType);
+
+    /// <summary>
     /// Creates a new instance of the indicated type, populating it with the dictionary.
     /// </summary>
     /// <param name="source">The source of values.</param>

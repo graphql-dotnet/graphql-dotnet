@@ -35,6 +35,7 @@ internal static class Constants
         internal const string BASE_GRAPH_TYPE_ATTRIBUTE = "GraphQL.BaseGraphTypeAttribute";
         internal const string GRAPHQL_CONSTRUCTOR_ATTRIBUTE = "GraphQL.GraphQLConstructorAttribute";
         internal const string INSTANCE_SOURCE_ATTRIBUTE = "GraphQL.InstanceSourceAttribute";
+        internal const string OPTIONAL_TYPE_ATTRIBUTE = "GraphQL.OptionalTypeAttribute";
 
         /// <summary>
         /// Includes AotQueryType, AotMutationType, AotSubscriptionType, AotOutputType, AotInputType,
@@ -93,6 +94,7 @@ internal static class Constants
         internal const string IDATA_LOADER_RESULT_T = "GraphQL.DataLoader.IDataLoaderResult`1";
         internal const string IOBSERVABLE_T = "System.IObservable`1";
         internal const string IASYNC_ENUMERABLE_T = "System.Collections.Generic.IAsyncEnumerable`1";
+        internal const string OPTIONAL_T = "GraphQL.Optional`1";
 
         // Built-in scalar GraphTypes
         internal const string INT_GRAPH_TYPE = "GraphQL.Types.IntGraphType";

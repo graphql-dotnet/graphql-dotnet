@@ -103,8 +103,7 @@ public static partial class ObjectExtensions
         Expression GetCoerceOrDefault(string key, Type type, IGraphType graphType, string fieldName)
         {
             // The lookup reports key presence separately from the value, so a supplied null
-            // reaches coercion. An omitted optional uses the wrapper's parameterless constructor.
-            // CoerceExpression stands for the conversion it emits. isOptional is known when building the tree.
+            // reaches coercion. An omitted optional asks the runtime converter to create its unspecified value.
             /*
              * ValueTuple<object?, bool> value;
              * T ret;
@@ -115,12 +114,15 @@ public static partial class ObjectExtensions
              * }
              * else
              * {
-             *     ret = isOptional ? new T() : default(T);
+             *     ret = isOptional ? (T)valueConverter.GetOptionalConverter(typeof(T)).CreateUnspecified() : default(T);
              * }
              * return ret;
              */
             var param = Expression.Variable(typeof(ValueTuple<object?, bool>), "value");
             var ret = Expression.Variable(type, "ret");
+            Expression unspecified = OptionalTypes.IsOptionalType(type)
+                ? Expression.Convert(Expression.Call(GetOptionalConverter(type), _createUnspecifiedOptionalMethod), type)
+                : Expression.Default(type);
             return Expression.Block(
                 new[] { param, ret },
                 Expression.Assign(
@@ -138,7 +140,7 @@ public static partial class ObjectExtensions
                             graphType,
                             false,
                             fieldName)),
-                    Expression.Assign(ret, OptionalTypes.IsOptionalType(type) ? Expression.New(type) : Expression.Default(type))),
+                    Expression.Assign(ret, unspecified)),
                 ret);
         }
 
@@ -198,13 +200,12 @@ public static partial class ObjectExtensions
             if (OptionalTypes.IsOptionalType(type))
             {
                 // The GraphQL type describes the payload. Coerce it with the same graph type,
-                // then invoke the wrapper's value constructor even when the supplied value is null.
+                // then ask the runtime converter to wrap the supplied value, including null.
                 var valueType = type.GetGenericArguments()[0];
-                coerced = Expression.New(
-                    OptionalTypes.GetValueConstructor(type),
-                    CoerceExpression(param, valueType, graphType, false, fieldName));
-                if (asObject)
-                    coerced = Expression.Convert(coerced, typeof(object));
+                var value = CoerceExpression(param, valueType, graphType, false, fieldName);
+                coerced = Expression.Call(GetOptionalConverter(type), _createSpecifiedOptionalMethod, Expression.Convert(value, typeof(object)));
+                if (!asObject)
+                    coerced = Expression.Convert(coerced, type);
             }
             else
             {
@@ -226,6 +227,9 @@ public static partial class ObjectExtensions
                     param.Type == returnType ? param : Expression.Convert(param, returnType),
                     coerced));
         }
+
+        static MethodCallExpression GetOptionalConverter(Type wrapperType)
+            => Expression.Call(_valueConverterParam, _getOptionalConverterMethod, Expression.Constant(wrapperType, typeof(Type)));
 
         Expression CoerceExpressionInternal(Expression expr, Type type, IGraphType graphType, bool asObject, string fieldName)
         {
@@ -273,6 +277,10 @@ public static partial class ObjectExtensions
             return !asObject ? Expression.Convert(ret2, type) : ret2;
         }
     }
+
+    private static readonly MethodInfo _getOptionalConverterMethod = typeof(IValueConverter).GetMethod(nameof(IValueConverter.GetOptionalConverter))!;
+    private static readonly MethodInfo _createUnspecifiedOptionalMethod = typeof(IOptionalConverter).GetMethod(nameof(IOptionalConverter.CreateUnspecified))!;
+    private static readonly MethodInfo _createSpecifiedOptionalMethod = typeof(IOptionalConverter).GetMethod(nameof(IOptionalConverter.CreateSpecified))!;
 
     private static readonly MethodInfo _convertToObjectArrayMethod = typeof(ObjectExtensions).GetMethod(nameof(ConvertToObjectArray), BindingFlags.NonPublic | BindingFlags.Static)!;
     private static object?[] ConvertToObjectArray(object list)

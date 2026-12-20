@@ -11,4 +11,5 @@ public readonly record struct TypeScanResult(
     ImmutableEquatableArray<ISymbol> DiscoveredOutputClrTypes,
     ImmutableEquatableArray<ISymbol> DiscoveredGraphTypes,
     ImmutableEquatableArray<ISymbol> InputListTypes,
+    ImmutableEquatableArray<ISymbol> InputOptionalTypes,
     ImmutableEquatableArray<ISymbol> SelectedMembers);

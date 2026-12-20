@@ -642,6 +642,7 @@ namespace GraphQL
     {
         System.Func<object, object>? GetConversion(System.Type valueType, System.Type targetType);
         GraphQL.Conversion.IListConverter GetListConverter(System.Type listType);
+        GraphQL.Conversion.IOptionalConverter GetOptionalConverter(System.Type wrapperType);
         object ToObject(System.Collections.Generic.IDictionary<string, object?> source, System.Type type, GraphQL.Types.IInputObjectGraphType inputGraphType);
     }
     [System.AttributeUsage(System.AttributeTargets.Method | System.AttributeTargets.Property | System.AttributeTargets.Field | System.AttributeTargets.Parameter)]
@@ -1103,12 +1104,14 @@ namespace GraphQL
         public virtual System.Func<object, object>? GetConversion(System.Type valueType, System.Type targetType) { }
         public GraphQL.Conversion.IListConverter GetListConverter(System.Type listType) { }
         public virtual GraphQL.Conversion.IListConverterFactory GetListConverterFactory(System.Type listType) { }
+        public GraphQL.Conversion.IOptionalConverter GetOptionalConverter(System.Type wrapperType) { }
         public virtual void Register(System.Type valueType, System.Type targetType, System.Func<object, object>? conversion) { }
         public virtual void Register<TSource, TTarget>(System.Func<TSource, TTarget>? conversion) { }
         public virtual void RegisterListConverter<TListType, TElementType>(System.Func<System.Collections.Generic.IEnumerable<TElementType>, TListType>? conversion)
             where TListType : System.Collections.Generic.IEnumerable<TElementType> { }
         public virtual void RegisterListConverterFactory(System.Type listType, GraphQL.Conversion.IListConverterFactory? converter) { }
         public abstract void RegisterListConverterFactory(System.Type listType, System.Type implementationType);
+        public void RegisterOptionalConverter<TOptional, TValue>(System.Func<TOptional> createUnspecified, System.Func<TValue, TOptional> createSpecified) { }
         protected void RegisterScalarConversions() { }
         public abstract object ToObject(System.Collections.Generic.IDictionary<string, object?> source, System.Type type, GraphQL.Types.IInputObjectGraphType inputGraphType);
     }
@@ -1117,6 +1120,7 @@ namespace GraphQL
         public static object? ConvertTo(this GraphQL.IValueConverter valueConverter, object? value, System.Type targetType) { }
         public static T? ConvertTo<T>(this GraphQL.IValueConverter valueConverter, object? value) { }
         public static object? GetPropertyValue(this GraphQL.IValueConverter valueConverter, object? propertyValue, System.Type fieldType, GraphQL.Types.IGraphType mappedType) { }
+        public static object? GetUnspecifiedPropertyValue(this GraphQL.IValueConverter valueConverter, System.Type fieldType) { }
         public static void Register<TObjectType>(this GraphQL.ValueConverterBase valueConverter, System.Func<System.Collections.Generic.IDictionary<string, object?>, TObjectType>? converter) { }
         public static bool TryConvertTo(this GraphQL.IValueConverter valueConverter, object? value, System.Type targetType, out object? result, System.Type? sourceType = null) { }
     }
@@ -1304,6 +1308,11 @@ namespace GraphQL.Conversion
     {
         string NameForArgument(string argumentName, GraphQL.Types.IComplexGraphType parentGraphType, GraphQL.Types.FieldType field);
         string NameForField(string fieldName, GraphQL.Types.IComplexGraphType parentGraphType);
+    }
+    public interface IOptionalConverter
+    {
+        object CreateSpecified(object? value);
+        object CreateUnspecified();
     }
     public sealed class ListConverter : GraphQL.Conversion.IListConverter
     {
