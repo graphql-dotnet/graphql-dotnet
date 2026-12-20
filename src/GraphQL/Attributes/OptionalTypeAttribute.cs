@@ -1,3 +1,5 @@
+using System.Reflection;
+
 namespace GraphQL;
 
 /// <summary>
@@ -7,6 +9,8 @@ namespace GraphQL;
 /// Apply this attribute to an assembly or module loaded before schema construction, such as
 /// the application or schema assembly. The wrapper may be defined in a different assembly.
 /// Registrations apply globally to input bindings; output bindings are unchanged.
+/// Applications that use reflective input binding after trimming must preserve the constructors
+/// of the closed wrapper types they use.
 /// </remarks>
 [AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Module, AllowMultiple = true)]
 public sealed class OptionalTypeAttribute : Attribute
@@ -32,6 +36,7 @@ public sealed class OptionalTypeAttribute : Attribute
             throw new ArgumentException("An optional type must have a public constructor accepting its type parameter.", nameof(optionalType));
 
         OptionalType = optionalType;
+        ValueConstructor = constructor;
     }
 
     /// <summary>
@@ -39,4 +44,6 @@ public sealed class OptionalTypeAttribute : Attribute
     /// </summary>
     [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)]
     public Type OptionalType { get; }
+
+    internal ConstructorInfo ValueConstructor { get; }
 }

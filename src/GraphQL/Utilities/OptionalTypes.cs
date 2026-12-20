@@ -17,14 +17,14 @@ internal static class OptionalTypes
 
     static OptionalTypes()
     {
-        RegisterType(typeof(Optional<>));
+        RegisterType(new OptionalTypeAttribute(typeof(Optional<>)));
         // Subscribe first so assemblies loaded during discovery are also included.
         AppDomain.CurrentDomain.AssemblyLoad += (_, args) => RegisterAssembly(args.LoadedAssembly);
         foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
             RegisterAssembly(assembly);
 
-        static void RegisterType(Type type)
-            => _types.TryAdd(type, type.GetConstructor(type.GetGenericArguments())!);
+        static void RegisterType(OptionalTypeAttribute attribute)
+            => _types.TryAdd(attribute.OptionalType, attribute.ValueConstructor);
 
         static void RegisterAssembly(Assembly assembly)
         {
@@ -34,7 +34,7 @@ internal static class OptionalTypes
             var attributes = assembly.GetCustomAttributes<OptionalTypeAttribute>()
                 .Concat(assembly.GetModules().SelectMany(module => module.GetCustomAttributes<OptionalTypeAttribute>()));
             foreach (var attribute in attributes)
-                RegisterType(attribute.OptionalType);
+                RegisterType(attribute);
         }
     }
 
@@ -80,7 +80,13 @@ internal static class OptionalTypes
     /// </summary>
     /// <param name="type">The closed CLR type of a registered optional wrapper.</param>
     /// <returns>The constructor that accepts the wrapper's generic type argument.</returns>
+    [RequiresUnreferencedCode("Uses the value constructor of a closed optional wrapper type that may be trimmed.")]
     public static ConstructorInfo GetValueConstructor(Type type)
+    {
+        if (!type.IsConstructedGenericType || !_types.TryGetValue(type.GetGenericTypeDefinition(), out var openConstructor))
+            throw new ArgumentException($"'{type.GetFriendlyName()}' must be a closed registered optional wrapper.", nameof(type));
+
         // Resolve the generic constructor even if another overload has the same closed parameter type.
-        => (ConstructorInfo)MethodBase.GetMethodFromHandle(_types[type.GetGenericTypeDefinition()].MethodHandle, type.TypeHandle)!;
+        return (ConstructorInfo)MethodBase.GetMethodFromHandle(openConstructor.MethodHandle, type.TypeHandle)!;
+    }
 }

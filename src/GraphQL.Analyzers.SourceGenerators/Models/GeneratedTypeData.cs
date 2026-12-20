@@ -114,7 +114,8 @@ public record class InputGraphTypeData(
 public record struct InputMemberData(
     string? DeclaringTypeFullyQualifiedName,
     string MemberName,
-    string FullyQualifiedTypeName);
+    string FullyQualifiedTypeName,
+    bool IsOptional = false);
 
 /// <summary>
 /// Data for an input type constructor parameter.
@@ -130,6 +131,16 @@ public record struct ListElementTypeData(
     bool IsNullable);
 
 /// <summary>
+/// Data for generating a closed optional factory from its open generic wrapper type.
+/// </summary>
+public record struct OptionalTypeData(
+    string WrapperTypeName,
+    string ValueTypeName,
+    string OpenWrapperTypeName,
+    string TypeParameterName,
+    string TypeParameterConstraints);
+
+/// <summary>
 /// Primitive-only data for the schema class.
 /// Contains all information needed for source generation without requiring ISymbol access.
 /// </summary>
@@ -143,7 +154,10 @@ public record class SchemaClassData(
     string? SubscriptionRootTypeName,
     ImmutableEquatableArray<ListElementTypeData> ArrayListTypes,
     ImmutableEquatableArray<ListElementTypeData> GenericListTypes,
-    ImmutableEquatableArray<ListElementTypeData> HashSetTypes);
+    ImmutableEquatableArray<ListElementTypeData> HashSetTypes)
+{
+    public ImmutableEquatableArray<OptionalTypeData> OptionalTypes { get; init; } = ImmutableEquatableArray<OptionalTypeData>.Empty;
+}
 
 /// <summary>
 /// Data for a registered graph type.

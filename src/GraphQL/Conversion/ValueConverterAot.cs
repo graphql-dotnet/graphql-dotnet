@@ -3,8 +3,7 @@ using GraphQL.Types;
 namespace GraphQL;
 
 /// <summary>
-/// A value converter optimized for AOT scenarios that doesn't perform automatic list converter registrations.
-/// This class requires explicit registration of all list converters needed by the application.
+/// A value converter for AOT scenarios that uses explicitly registered list and optional converters.
 /// </summary>
 public class ValueConverterAot : ValueConverterBase
 {

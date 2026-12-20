@@ -599,6 +599,35 @@ public class InputObjectGraphTypeTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void object_binding_uses_optional_factories_from_the_runtime_converter(bool compiled)
+    {
+        var graphType = new InputObjectGraphType<RegisteredOptionalFactoryInput>();
+        graphType.Field("Value", new StringGraphType());
+        Func<IDictionary<string, object?>, IValueConverter, object> bind = compiled
+            ? GraphQL.ObjectExtensions.CompileToObject(typeof(RegisteredOptionalFactoryInput), graphType, new ValueConverter())
+            : (values, valueConverter) => GraphQL.ObjectExtensions.ToObjectReflection(values, typeof(RegisteredOptionalFactoryInput), graphType, valueConverter);
+
+        var converter = new ValueConverterAot();
+        var omitted = new CustomOptionalClass<string?>();
+        var explicitNull = new CustomOptionalClass<string?>(null);
+        converter.RegisterOptionalConverter<CustomOptionalClass<string?>, string?>(
+            () => omitted,
+            value => value == null ? explicitNull : new CustomOptionalClass<string?>($"converted {value}"));
+
+        Bind(new()).Value.ShouldBeSameAs(omitted);
+        Bind(new() { ["Value"] = null }).Value.ShouldBeSameAs(explicitNull);
+        Bind(new() { ["Value"] = "payload" }).Value.Data.ShouldBe("converted payload");
+
+        var wrapped = new CustomOptionalClass<string?>("already wrapped");
+        Bind(new() { ["Value"] = wrapped }).Value.ShouldBeSameAs(wrapped);
+
+        RegisteredOptionalFactoryInput Bind(Dictionary<string, object?> values)
+            => bind(values, converter).ShouldBeOfType<RegisteredOptionalFactoryInput>();
+    }
+
+    [Theory]
     [InlineData(false, typeof(CustomOptional<>))]
     [InlineData(true, typeof(CustomOptional<>))]
     [InlineData(false, typeof(CustomOptionalClass<>))]
@@ -714,6 +743,11 @@ public class InputObjectGraphTypeTests
         public TOptional Field = default!;
         public TOptional Init { get; init; }
         public required TOptional Required { get; set; }
+    }
+
+    private class RegisteredOptionalFactoryInput
+    {
+        public CustomOptionalClass<string?> Value { get; set; } = new("initializer");
     }
 
     private class RegisteredOptionalContainersInput

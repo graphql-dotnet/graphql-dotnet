@@ -15,6 +15,7 @@ public readonly ref struct SchemaAttributeDataTransformer
     private readonly Dictionary<ITypeSymbol, ITypeSymbol> _outputClrTypeMappings;
     private readonly Dictionary<ITypeSymbol, ITypeSymbol> _inputClrTypeMappings;
     private readonly HashSet<ITypeSymbol> _inputListTypes;
+    private readonly HashSet<ITypeSymbol> _inputOptionalTypes;
     private readonly Queue<(ITypeSymbol Type, bool IsInputType)> _clrTypesToProcess;
     private readonly Dictionary<ITypeSymbol, ImmutableEquatableArray<ISymbol>> _graphTypeMembers;
     private readonly Dictionary<ITypeSymbol, ITypeSymbol> _remappedTypes;
@@ -39,6 +40,7 @@ public readonly ref struct SchemaAttributeDataTransformer
         _outputClrTypeMappings = new Dictionary<ITypeSymbol, ITypeSymbol>(SymbolEqualityComparer.Default);
         _inputClrTypeMappings = new Dictionary<ITypeSymbol, ITypeSymbol>(SymbolEqualityComparer.Default);
         _inputListTypes = new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default);
+        _inputOptionalTypes = new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default);
         _clrTypesToProcess = new Queue<(ITypeSymbol Type, bool IsInputType)>();
         _graphTypeMembers = new Dictionary<ITypeSymbol, ImmutableEquatableArray<ISymbol>>(SymbolEqualityComparer.Default);
         _remappedTypes = new Dictionary<ITypeSymbol, ITypeSymbol>(SymbolEqualityComparer.Default);
@@ -182,6 +184,11 @@ public readonly ref struct SchemaAttributeDataTransformer
                 _inputListTypes.Add((ITypeSymbol)listType);
             }
 
+            foreach (var optionalType in result.InputOptionalTypes)
+            {
+                _inputOptionalTypes.Add((ITypeSymbol)optionalType);
+            }
+
             // Process discovered GraphTypes
             foreach (var discoveredGraphType in result.DiscoveredGraphTypes)
             {
@@ -211,6 +218,7 @@ public readonly ref struct SchemaAttributeDataTransformer
             OutputClrTypeMappings: _outputClrTypeMappings.Select(kvp => ((ISymbol)kvp.Key, (ISymbol)kvp.Value)).ToImmutableEquatableArray(),
             InputClrTypeMappings: _inputClrTypeMappings.Select(kvp => ((ISymbol)kvp.Key, (ISymbol)kvp.Value)).ToImmutableEquatableArray(),
             InputListTypes: _inputListTypes.ToImmutableEquatableArray<ISymbol>(),
+            InputOptionalTypes: _inputOptionalTypes.ToImmutableEquatableArray<ISymbol>(),
             GeneratedGraphTypesWithMembers: _graphTypeMembers.Select(kvp => ((ISymbol)kvp.Key, kvp.Value)).ToImmutableEquatableArray(),
             RemapTypes: schemaData.RemapTypes.Select(remap => ((ISymbol)remap.FromType, (ISymbol)remap.ToType)).ToImmutableEquatableArray());
     }

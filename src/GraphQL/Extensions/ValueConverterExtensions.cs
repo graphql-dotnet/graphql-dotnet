@@ -97,7 +97,8 @@ public static class ValueConverterExtensions
         if (OptionalTypes.IsOptionalType(fieldType))
         {
             var valueType = fieldType.GetGenericArguments()[0];
-            return OptionalTypes.GetValueConstructor(fieldType).Invoke([valueConverter.GetPropertyValue(propertyValue, valueType, mappedType)]);
+            var value = valueConverter.GetPropertyValue(propertyValue, valueType, mappedType);
+            return valueConverter.GetOptionalConverter(fieldType).CreateSpecified(value);
         }
 
         if (propertyValue == null)
@@ -167,6 +168,15 @@ public static class ValueConverterExtensions
         // this always throws, since TryConvertTo already failed
         return valueConverter.ConvertTo(propertyValue, fieldType);
     }
+
+    /// <summary>
+    /// Creates an unspecified optional wrapper for an omitted input value, or returns <see langword="null"/>
+    /// when <paramref name="fieldType"/> is an ordinary type.
+    /// </summary>
+    /// <param name="valueConverter">The value converter instance to use.</param>
+    /// <param name="fieldType">The member or parameter type.</param>
+    public static object? GetUnspecifiedPropertyValue(this IValueConverter valueConverter, Type fieldType)
+        => OptionalTypes.IsOptionalType(fieldType) ? valueConverter.GetOptionalConverter(fieldType).CreateUnspecified() : null;
 
     /// <inheritdoc cref="ValueConverterBase.Register{TSource, TTarget}(Func{TSource, TTarget}?)"/>
     public static void Register<TObjectType>(this ValueConverterBase valueConverter, Func<IDictionary<string, object?>, TObjectType>? converter)

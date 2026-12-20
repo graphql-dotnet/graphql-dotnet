@@ -202,7 +202,38 @@ public static class ProcessedSchemaDataTransformer
             SubscriptionRootTypeName: subscriptionRootTypeName,
             ArrayListTypes: arrayListTypes.ToImmutableEquatableArray(),
             GenericListTypes: genericListTypes.ToImmutableEquatableArray(),
-            HashSetTypes: hashSetTypes.ToImmutableEquatableArray());
+            HashSetTypes: hashSetTypes.ToImmutableEquatableArray())
+        {
+            OptionalTypes = processedData.InputOptionalTypes.Cast<INamedTypeSymbol>()
+                .Select(TransformOptionalType).ToImmutableEquatableArray(),
+        };
+    }
+
+    private static OptionalTypeData TransformOptionalType(INamedTypeSymbol type)
+    {
+        var definition = type.OriginalDefinition;
+        var parameter = definition.TypeParameters[0];
+        var parameterName = "@" + parameter.Name;
+        var constraints = new List<string>();
+        if (parameter.HasUnmanagedTypeConstraint)
+            constraints.Add("unmanaged");
+        else if (parameter.HasValueTypeConstraint)
+            constraints.Add("struct");
+        else if (parameter.HasReferenceTypeConstraint)
+            constraints.Add(parameter.ReferenceTypeConstraintNullableAnnotation == NullableAnnotation.Annotated ? "class?" : "class");
+        else if (parameter.HasNotNullConstraint)
+            constraints.Add("notnull");
+
+        constraints.AddRange(parameter.ConstraintTypes.Select(GetFullyQualifiedTypeName));
+        if (parameter.HasConstructorConstraint && !parameter.HasValueTypeConstraint)
+            constraints.Add("new()");
+
+        return new OptionalTypeData(
+            GetFullyQualifiedTypeName(type),
+            GetFullyQualifiedTypeName(type.TypeArguments[0]),
+            GetFullyQualifiedTypeName(definition),
+            parameterName,
+            constraints.Count > 0 ? $" where {parameterName} : {string.Join(", ", constraints)}" : string.Empty);
     }
 
     /// <summary>
@@ -265,7 +296,7 @@ public static class ProcessedSchemaDataTransformer
         string graphTypeClassName = GetUniqueGraphTypeName(graphTypeSymbol, nameCache, usedNames);
 
         // Transform members
-        var inputMembers = TransformInputMembers(members, clrType);
+        var inputMembers = TransformInputMembers(members, clrType, knownSymbols);
 
         // Get constructor parameters
         var constructorParameters = GetInputConstructorParameters(clrType, members, knownSymbols);
@@ -353,7 +384,8 @@ public static class ProcessedSchemaDataTransformer
     /// </summary>
     private static List<InputMemberData> TransformInputMembers(
         ImmutableEquatableArray<ISymbol> members,
-        ITypeSymbol clrType)
+        ITypeSymbol clrType,
+        KnownSymbols knownSymbols)
     {
         var result = new List<InputMemberData>(members.Count);
 
@@ -380,7 +412,8 @@ public static class ProcessedSchemaDataTransformer
             result.Add(new InputMemberData(
                 DeclaringTypeFullyQualifiedName: declaringTypeName,
                 MemberName: member.Name,
-                FullyQualifiedTypeName: fullyQualifiedTypeName));
+                FullyQualifiedTypeName: fullyQualifiedTypeName,
+                IsOptional: knownSymbols.IsOptionalType(memberType)));
         }
 
         return result;

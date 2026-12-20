@@ -30,6 +30,7 @@ public static class TypeSymbolTransformer
         var inputDiscoveredClrTypes = new List<ISymbol>();
         var discoveredGraphTypes = new List<ISymbol>();
         var inputListTypes = new List<ISymbol>();
+        var inputOptionalTypes = new List<ISymbol>();
 
         // Inspect members to discover types
         foreach (var member in membersToScan)
@@ -45,9 +46,9 @@ public static class TypeSymbolTransformer
             if (memberClrType == null)
                 continue;
 
-            // Collect all list types at each level while unwrapping - only for input types
+            // Collect list and optional converter registrations at each level of the input type.
             if (isInputType)
-                CollectListTypes(memberClrType, inputListTypes, knownSymbols);
+                CollectInputTypes(memberClrType, inputListTypes, inputOptionalTypes, knownSymbols);
 
             // Check if member has explicit GraphType override
             var memberGraphType = GetMemberGraphType(member, isInputType, knownSymbols);
@@ -58,7 +59,7 @@ public static class TypeSymbolTransformer
                 if (TryExtractClrTypeReference(memberGraphType, clrTypeRefSymbol, out var clrType))
                 {
                     // Unwrap the extracted CLR type to handle nullable types and other wrappers (invalid anyway; SchemaTypes will throw)
-                    var unwrappedClrType2 = UnwrapClrType(clrType, knownSymbols);
+                    var unwrappedClrType2 = UnwrapClrType(clrType, knownSymbols, isInputType);
 
                     // Extract T and add to appropriate discovered CLR types (with deduplication)
                     if (isInputType)
@@ -75,7 +76,7 @@ public static class TypeSymbolTransformer
             else
             {
                 // Unwrap nested generic wrappers (recursively)
-                var unwrappedClrType = UnwrapClrType(memberClrType, knownSymbols);
+                var unwrappedClrType = UnwrapClrType(memberClrType, knownSymbols, isInputType);
 
                 // Discover nested types - only add if not already in the list
                 if (isInputType)
@@ -95,8 +96,7 @@ public static class TypeSymbolTransformer
 
                     var parameterClrType = parameter.Type;
 
-                    // Check if parameter type is a list type BEFORE unwrapping
-                    CollectListTypes(parameterClrType, inputListTypes, knownSymbols);
+                    CollectInputTypes(parameterClrType, inputListTypes, inputOptionalTypes, knownSymbols);
 
                     // Check if parameter has explicit GraphType override
                     var parameterGraphType = GetMemberGraphType(parameter, true, knownSymbols);
@@ -106,7 +106,7 @@ public static class TypeSymbolTransformer
                         if (TryExtractClrTypeReference(parameterGraphType, knownSymbols.GraphQLClrInputTypeReference, out var clrType))
                         {
                             // Unwrap the extracted CLR type
-                            var unwrappedClrType2 = UnwrapClrType(clrType, knownSymbols);
+                            var unwrappedClrType2 = UnwrapClrType(clrType, knownSymbols, isInputType: true);
 
                             // Extract T and add to inputDiscoveredClrTypes (with deduplication)
                             AddIfNotExists(inputDiscoveredClrTypes, unwrappedClrType2);
@@ -120,7 +120,7 @@ public static class TypeSymbolTransformer
                     else
                     {
                         // Unwrap nested generic wrappers
-                        var unwrappedParamType = UnwrapClrType(parameterClrType, knownSymbols);
+                        var unwrappedParamType = UnwrapClrType(parameterClrType, knownSymbols, isInputType: true);
 
                         // Method parameters are input types
                         AddIfNotExists(inputDiscoveredClrTypes, unwrappedParamType);
@@ -135,28 +135,25 @@ public static class TypeSymbolTransformer
             DiscoveredOutputClrTypes: outputDiscoveredClrTypes.ToImmutableEquatableArray(),
             DiscoveredGraphTypes: discoveredGraphTypes.ToImmutableEquatableArray(),
             InputListTypes: inputListTypes.ToImmutableEquatableArray(),
+            InputOptionalTypes: inputOptionalTypes.ToImmutableEquatableArray(),
             SelectedMembers: membersToScan.ToImmutableEquatableArray());
     }
 
     /// <summary>
-    /// Recursively collects all list types at each level of nesting.
+    /// Recursively collects closed optional and list types wherever they occur in an input type.
     /// </summary>
-    private static void CollectListTypes(ITypeSymbol type, List<ISymbol> listTypes, KnownSymbols knownSymbols)
+    private static void CollectInputTypes(ITypeSymbol type, List<ISymbol> listTypes, List<ISymbol> optionalTypes, KnownSymbols knownSymbols)
     {
-        if (IsListType(type, knownSymbols))
+        if (type is INamedTypeSymbol optionalType && knownSymbols.IsOptionalType(optionalType))
         {
-            // Only add if not already in the list
+            AddIfNotExists(optionalTypes, type);
+            CollectInputTypes(optionalType.TypeArguments[0], listTypes, optionalTypes, knownSymbols);
+        }
+        else if (IsListType(type, knownSymbols))
+        {
             AddIfNotExists(listTypes, type);
-
-            // Get the element type and recursively check for nested lists
-            if (type is IArrayTypeSymbol arrayType)
-            {
-                CollectListTypes(arrayType.ElementType, listTypes, knownSymbols);
-            }
-            else if (type is INamedTypeSymbol namedType && namedType.TypeArguments.Length == 1)
-            {
-                CollectListTypes(namedType.TypeArguments[0], listTypes, knownSymbols);
-            }
+            var elementType = type is IArrayTypeSymbol arrayType ? arrayType.ElementType : ((INamedTypeSymbol)type).TypeArguments[0];
+            CollectInputTypes(elementType, listTypes, optionalTypes, knownSymbols);
         }
     }
 
@@ -186,49 +183,52 @@ public static class TypeSymbolTransformer
     /// <summary>
     /// Recursively unwraps nested generic wrappers to find the underlying CLR type.
     /// </summary>
-    private static ITypeSymbol UnwrapClrType(ITypeSymbol type, KnownSymbols knownSymbols)
+    private static ITypeSymbol UnwrapClrType(ITypeSymbol type, KnownSymbols knownSymbols, bool isInputType)
     {
         // Handle nullable reference types (e.g., string?, Class1?)
         if (type.NullableAnnotation == NullableAnnotation.Annotated)
         {
             // Return the non-nullable version
-            return UnwrapClrType(type.WithNullableAnnotation(NullableAnnotation.NotAnnotated), knownSymbols);
+            return UnwrapClrType(type.WithNullableAnnotation(NullableAnnotation.NotAnnotated), knownSymbols, isInputType);
         }
 
         if (type is IArrayTypeSymbol arrayType)
-            return UnwrapClrType(arrayType.ElementType, knownSymbols);
+            return UnwrapClrType(arrayType.ElementType, knownSymbols, isInputType);
 
         if (type is INamedTypeSymbol namedType && namedType.IsGenericType)
         {
             var originalDef = namedType.OriginalDefinition;
 
+            if (isInputType && knownSymbols.IsOptionalType(namedType))
+                return UnwrapClrType(namedType.TypeArguments[0], knownSymbols, isInputType);
+
             // Handle Nullable<T>
             if (namedType.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T && namedType.TypeArguments.Length == 1)
-                return UnwrapClrType(namedType.TypeArguments[0], knownSymbols);
+                return UnwrapClrType(namedType.TypeArguments[0], knownSymbols, isInputType);
 
             // Handle Task<T>
             if (knownSymbols.TaskT != null && SymbolEqualityComparer.Default.Equals(originalDef, knownSymbols.TaskT) && namedType.TypeArguments.Length == 1)
-                return UnwrapClrType(namedType.TypeArguments[0], knownSymbols);
+                return UnwrapClrType(namedType.TypeArguments[0], knownSymbols, isInputType);
 
             // Handle ValueTask<T>
             if (knownSymbols.ValueTaskT != null && SymbolEqualityComparer.Default.Equals(originalDef, knownSymbols.ValueTaskT) && namedType.TypeArguments.Length == 1)
-                return UnwrapClrType(namedType.TypeArguments[0], knownSymbols);
+                return UnwrapClrType(namedType.TypeArguments[0], knownSymbols, isInputType);
 
             // Handle IDataLoaderResult<T>
             if (knownSymbols.IDataLoaderResultT != null && SymbolEqualityComparer.Default.Equals(originalDef, knownSymbols.IDataLoaderResultT) && namedType.TypeArguments.Length == 1)
-                return UnwrapClrType(namedType.TypeArguments[0], knownSymbols);
+                return UnwrapClrType(namedType.TypeArguments[0], knownSymbols, isInputType);
 
             // Handle IObservable<T> (stream resolvers)
             if (knownSymbols.IObservableT != null && SymbolEqualityComparer.Default.Equals(originalDef, knownSymbols.IObservableT) && namedType.TypeArguments.Length == 1)
-                return UnwrapClrType(namedType.TypeArguments[0], knownSymbols);
+                return UnwrapClrType(namedType.TypeArguments[0], knownSymbols, isInputType);
 
             // Handle IAsyncEnumerable<T> (stream resolvers)
             if (knownSymbols.IAsyncEnumerableT != null && SymbolEqualityComparer.Default.Equals(originalDef, knownSymbols.IAsyncEnumerableT) && namedType.TypeArguments.Length == 1)
-                return UnwrapClrType(namedType.TypeArguments[0], knownSymbols);
+                return UnwrapClrType(namedType.TypeArguments[0], knownSymbols, isInputType);
 
             // Handle recognized list types
             if (IsListType(type, knownSymbols) && namedType.TypeArguments.Length == 1)
-                return UnwrapClrType(namedType.TypeArguments[0], knownSymbols);
+                return UnwrapClrType(namedType.TypeArguments[0], knownSymbols, isInputType);
         }
 
         // Base case: return the unwrapped type

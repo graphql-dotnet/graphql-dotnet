@@ -27,6 +27,21 @@ public abstract class ValueConverterBase : IValueConverter
     /// </summary>
     private readonly ConcurrentDictionary<Type, IListConverter> _listConverterCache = new();
 
+    private readonly ConcurrentDictionary<Type, IOptionalConverter> _optionalConverters = new();
+    private readonly Func<Type, IOptionalConverter>? _createOptionalConverter;
+
+    /// <summary>
+    /// Initializes a value converter that requires explicit optional converter registrations.
+    /// </summary>
+    protected ValueConverterBase()
+    {
+    }
+
+    internal ValueConverterBase(Func<Type, IOptionalConverter> createOptionalConverter)
+    {
+        _createOptionalConverter = createOptionalConverter;
+    }
+
     /// <summary>
     /// Registers common built-in conversions.
     /// </summary>
@@ -163,6 +178,38 @@ public abstract class ValueConverterBase : IValueConverter
     public IListConverter GetListConverter(Type listType)
     {
         return _listConverterCache.GetOrAdd(listType, type => GetListConverterFactory(type).Create(type));
+    }
+
+    /// <inheritdoc/>
+    public IOptionalConverter GetOptionalConverter(Type wrapperType)
+    {
+        if (_optionalConverters.TryGetValue(wrapperType, out var converter))
+            return converter;
+
+        return _createOptionalConverter == null
+            ? throw new InvalidOperationException($"No optional converter is registered for type '{wrapperType.GetFriendlyName()}'.")
+            : _optionalConverters.GetOrAdd(wrapperType, _createOptionalConverter);
+    }
+
+    /// <summary>
+    /// Registers or replaces the converter for a closed optional wrapper type without using reflection to create wrapper instances.
+    /// </summary>
+    /// <typeparam name="TOptional">The closed CLR type of the optional wrapper.</typeparam>
+    /// <typeparam name="TValue">The CLR type of the optional wrapper's payload.</typeparam>
+    /// <param name="createUnspecified">Creates a wrapper for an omitted value.</param>
+    /// <param name="createSpecified">Creates a wrapper for a supplied value.</param>
+    public void RegisterOptionalConverter<TOptional, TValue>(Func<TOptional> createUnspecified, Func<TValue, TOptional> createSpecified)
+    {
+        if (createUnspecified == null)
+            throw new ArgumentNullException(nameof(createUnspecified));
+        if (createSpecified == null)
+            throw new ArgumentNullException(nameof(createSpecified));
+
+        var wrapperType = typeof(TOptional);
+        if (!OptionalTypes.IsOptionalType(wrapperType) || wrapperType.GetGenericArguments()[0] != typeof(TValue))
+            throw new ArgumentException($"'{wrapperType.GetFriendlyName()}' must be a registered optional wrapper for '{typeof(TValue).GetFriendlyName()}'.");
+
+        _optionalConverters[wrapperType] = new DelegateOptionalConverter<TOptional, TValue>(createUnspecified, createSpecified);
     }
 
     /// <summary>

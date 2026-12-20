@@ -61,7 +61,7 @@ public static partial class ObjectExtensions
             ctorArguments[i] = ctorField.Key != null
                 ? source.TryGetValue(ctorField.Key, out var value)
                     ? valueConverter.GetPropertyValue(value, ctorField.ParameterInfo.ParameterType, ctorField.GraphType!)
-                    : GetUnspecifiedValue(ctorField.ParameterInfo.ParameterType)
+                    : valueConverter.GetUnspecifiedPropertyValue(ctorField.ParameterInfo.ParameterType)
                 : ctorField.ParameterInfo.DefaultValue;
         }
 
@@ -99,22 +99,20 @@ public static partial class ObjectExtensions
             else if (field.IsInitOnly || field.IsRequired || OptionalTypes.IsOptionalType(memberType))
             {
                 // Initialize unspecified optionals as well as init-only and required members.
+                var unspecifiedValue = valueConverter.GetUnspecifiedPropertyValue(memberType);
                 if (field.Member is PropertyInfo propertyInfo)
                 {
-                    propertyInfo.SetValue(obj, GetUnspecifiedValue(memberType));
+                    propertyInfo.SetValue(obj, unspecifiedValue);
                 }
                 else
                 {
-                    ((FieldInfo)field.Member).SetValue(obj, GetUnspecifiedValue(memberType));
+                    ((FieldInfo)field.Member).SetValue(obj, unspecifiedValue);
                 }
             }
         }
 
         return obj;
     }
-
-    private static object? GetUnspecifiedValue(Type type)
-        => OptionalTypes.IsOptionalType(type) ? Activator.CreateInstance(type) : null;
 
     private readonly ref struct ReflectionInfo
     {

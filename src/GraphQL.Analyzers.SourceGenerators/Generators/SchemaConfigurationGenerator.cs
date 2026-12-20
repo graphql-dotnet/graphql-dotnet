@@ -254,9 +254,29 @@ public static class SchemaConfigurationGenerator
                 }
                 sb.AppendLine("}");
             }
+
+            if (schemaClass.OptionalTypes.Count > 0)
+                GenerateOptionalConverterRegistrations(sb, schemaClass);
         }
 
         sb.AppendLine("}");
+    }
+
+    private static void GenerateOptionalConverterRegistrations(SourceBuilder sb, SchemaClassData schemaClass)
+    {
+        var factoryNumber = 0;
+        foreach (var wrappers in schemaClass.OptionalTypes.GroupBy(type => type.OpenWrapperTypeName))
+        {
+            var factory = $"CreateOptionalValue{factoryNumber++}";
+            foreach (var type in wrappers)
+            {
+                sb.AppendLine($"ValueConverter.RegisterOptionalConverter<{type.WrapperTypeName}, {type.ValueTypeName}>(static () => new {type.WrapperTypeName}(), {factory}<{type.ValueTypeName}>);");
+            }
+
+            // Bind the payload constructor on the open type before overloads can collapse to the same closed signature.
+            var definition = wrappers.First();
+            sb.AppendLine($"static {definition.OpenWrapperTypeName} {factory}<{definition.TypeParameterName}>({definition.TypeParameterName} value){definition.TypeParameterConstraints} => new(value);");
+        }
     }
 
     private static void GenerateListConverterRegistrations(SourceBuilder sb, SchemaClassData schemaClass)
@@ -290,8 +310,9 @@ public static class SchemaConfigurationGenerator
         {
             var elementType = genericListTypeData.ElementTypeName;
             var defaultValue = genericListTypeData.IsNullable ? ")value" : "?)value ?? default";
+            var listType = $"global::System.Collections.Generic.List<{elementType}>";
 
-            sb.AppendLine($"_listConverters[typeof(global::System.Collections.Generic.List<{elementType}>)] = new global::GraphQL.Conversion.ListConverter(typeof({elementType}), values => global::System.Array.ConvertAll(values, value => ({elementType}{defaultValue}));");
+            sb.AppendLine($"_listConverters[typeof({listType})] = new global::GraphQL.Conversion.ListConverter(typeof({elementType}), values => new {listType}(global::System.Array.ConvertAll(values, value => ({elementType}{defaultValue})));");
         }
 
         // Generate HashSet type converters
@@ -303,9 +324,10 @@ public static class SchemaConfigurationGenerator
             {
                 var elementType = hashSetTypeData.ElementTypeName;
                 var defaultValue = hashSetTypeData.IsNullable ? ")value" : "?)value ?? default";
+                var setType = $"global::System.Collections.Generic.HashSet<{elementType}>";
 
-                sb.AppendLine($"var converter = new global::GraphQL.Conversion.ListConverter(typeof({elementType}), values => global::System.Array.ConvertAll(values, value => ({elementType}{defaultValue}));");
-                sb.AppendLine($"_listConverters[typeof(global::System.Collections.Generic.HashSet<{elementType}>)] = converter;");
+                sb.AppendLine($"var converter = new global::GraphQL.Conversion.ListConverter(typeof({elementType}), values => new {setType}(global::System.Array.ConvertAll(values, value => ({elementType}{defaultValue})));");
+                sb.AppendLine($"_listConverters[typeof({setType})] = converter;");
                 sb.AppendLine($"_listConverters[typeof(global::System.Collections.Generic.ISet<{elementType}>)] = converter;");
             }
 

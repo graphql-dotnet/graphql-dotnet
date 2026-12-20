@@ -16,5 +16,6 @@ public record class ProcessedSchemaData(
     ImmutableEquatableArray<(ISymbol ClrType, ISymbol GraphType)> OutputClrTypeMappings,
     ImmutableEquatableArray<(ISymbol ClrType, ISymbol GraphType)> InputClrTypeMappings,
     ImmutableEquatableArray<ISymbol> InputListTypes,
+    ImmutableEquatableArray<ISymbol> InputOptionalTypes,
     ImmutableEquatableArray<(ISymbol GraphType, ImmutableEquatableArray<ISymbol> Members)> GeneratedGraphTypesWithMembers,
     ImmutableEquatableArray<(ISymbol FromType, ISymbol ToType)> RemapTypes);
