@@ -752,3 +752,25 @@ Update explicitly typed variables and code that requires list operations accordi
 The overload accepting multiple operations now returns each referenced fragment only once,
 even when several operations reference it. Enumeration order is not guaranteed.
 Both overloads still return `null` when no fragments are referenced.
+
+### 23. Argument types must exactly match the implemented interface
+
+When an object or interface type implements an interface, the arguments of its fields must now have exactly
+the same type as in the interface, as required by the
+[GraphQL specification](https://spec.graphql.org/October2021/#sec-Objects.Type-Validation).
+Previously, an argument could also be declared with a stricter type; for example, `Int!` was allowed when the
+interface defined the argument as `Int`. Such a schema now throws an `ArgumentException` during initialization.
+
+```graphql
+interface Node {
+  child(index: Int): String
+}
+
+# v8: allowed
+# v9: throws an exception; 'index' must be of type 'Int'
+type Person implements Node {
+  child(index: Int!): String
+}
+```
+
+Field return types are not affected by this change; they may still be covariant.

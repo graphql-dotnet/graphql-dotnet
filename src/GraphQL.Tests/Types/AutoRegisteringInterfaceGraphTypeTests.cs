@@ -379,14 +379,15 @@ public class AutoRegisteringInterfaceGraphTypeTests
         public int Id { get; set; }
     }
 
-    [Fact(Skip = "Check not implemented yet - see issue #3285")]
+    [Fact]
     public void CannotImplementWithMismatchedInterface_Argument()
     {
         var services = new ServiceCollection();
         services.AddGraphQL(b => b.AddAutoSchema<TestMismatchedObject2>());
         using var provider = services.BuildServiceProvider();
         var schema = provider.GetRequiredService<ISchema>();
-        Should.Throw<ArgumentException>(() => schema.Initialize());
+        Should.Throw<ArgumentException>(() => schema.Initialize())
+            .Message.ShouldBe("Type AutoRegisteringObjectGraphType<TestMismatchedObject2> with name 'TestMismatchedObject2' does not implement interface AutoRegisteringInterfaceGraphType<Interface3> with name 'Interface3'. Field 'getName' argument 'id' must be of type 'ID!', but in fact it is of type 'Int!'.");
     }
 
     [Implements(typeof(Interface3))]

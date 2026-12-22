@@ -206,7 +206,8 @@ public static class GraphQLExtensions
 
                     if (arg.ResolvedType != null && implementedArg.ResolvedType != null && arg.ResolvedType is not GraphQLTypeReference && implementedArg.ResolvedType is not GraphQLTypeReference)
                     {
-                        if (!arg.ResolvedType.IsSubtypeOf(implementedArg.ResolvedType, false))
+                        // compare by name, the same way as IsSubtypeOf does, as either type may still be a wrapped type reference
+                        if (arg.ResolvedType.ToString() != implementedArg.ResolvedType.ToString())
                             return throwError ? throw new ArgumentException($"Type {type.GetType().GetFriendlyName()} with name '{type.Name}' does not implement interface {implementedType.GetType().GetFriendlyName()} with name '{implementedType.Name}'. Field '{implementedField.Name}' argument '{implementedArg.Name}' must be of type '{implementedArg.ResolvedType}', but in fact it is of type '{arg.ResolvedType}'.") : false;
                     }
                 }
