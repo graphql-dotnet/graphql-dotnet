@@ -242,7 +242,7 @@ public class InterfaceGraphTypeTests : QueryTestBase<InterfaceGraphTypeTests.MyS
     [InlineData(14, typeof(Interface3), typeof(Interface2), false)]
     [InlineData(15, typeof(Interface6), typeof(Interface7), true)]
     [InlineData(16, typeof(Interface7), typeof(Interface6), false)]
-    [InlineData(17, typeof(Interface8), typeof(Interface9), true)]
+    [InlineData(17, typeof(Interface8), typeof(Interface9), false)]
     [InlineData(18, typeof(Interface9), typeof(Interface8), false)]
     [InlineData(19, typeof(Interface10), typeof(Interface8), true)]
     [InlineData(20, typeof(Interface8), typeof(Interface10), false)]
@@ -250,6 +250,8 @@ public class InterfaceGraphTypeTests : QueryTestBase<InterfaceGraphTypeTests.MyS
     [InlineData(22, typeof(Interface9), typeof(Interface10), false)]
     [InlineData(23, typeof(Interface8), typeof(Interface11), true)]
     [InlineData(24, typeof(Interface11), typeof(Interface8), false)]
+    [InlineData(25, typeof(Interface9), typeof(Interface14), true)]
+    [InlineData(26, typeof(Interface14), typeof(Interface9), true)]
     public void IsValidInterfaceFor(int i, Type interfaceType, Type superType, bool isValidInterface)
     {
         _ = i;
@@ -261,6 +263,37 @@ public class InterfaceGraphTypeTests : QueryTestBase<InterfaceGraphTypeTests.MyS
         var superGraphType = schema.AllTypes[((IGraphType)Activator.CreateInstance(superType)!).Name].ShouldBeAssignableTo<IComplexGraphType>().ShouldNotBeNull();
         var interfaceGraphType = schema.AllTypes[((IGraphType)Activator.CreateInstance(interfaceType)!).Name].ShouldBeAssignableTo<IInterfaceGraphType>().ShouldNotBeNull();
         interfaceGraphType.IsValidInterfaceFor(superGraphType, false).ShouldBe(isValidInterface);
+    }
+
+    [Theory]
+    [InlineData("Int", "Int", true)]
+    [InlineData("Int!", "Int!", true)]
+    [InlineData("[Int!]!", "[Int!]!", true)]
+    [InlineData("MyInput!", "MyInput!", true)]
+    [InlineData("Int", "Int!", false)]
+    [InlineData("Int!", "Int", false)]
+    [InlineData("[Int]", "[Int!]", false)]
+    [InlineData("[Int]", "[Int]!", false)]
+    [InlineData("Int", "[Int]", false)]
+    [InlineData("Int!", "String!", false)]
+    [InlineData("MyInput", "MyInput!", false)]
+    public void ArgumentTypesMustMatchInterface(string interfaceArgType, string objectArgType, bool isValid)
+    {
+        var schema = GraphQL.Types.Schema.For($$"""
+            input MyInput { value: Int }
+            interface Node { child(arg: {{interfaceArgType}}): String }
+            type Query implements Node { child(arg: {{objectArgType}}): String }
+            """);
+
+        if (isValid)
+        {
+            schema.Initialize();
+        }
+        else
+        {
+            Should.Throw<ArgumentException>(() => schema.Initialize())
+                .Message.ShouldBe($"Type ObjectGraphType with name 'Query' does not implement interface InterfaceGraphType with name 'Node'. Field 'child' argument 'arg' must be of type '{interfaceArgType}', but in fact it is of type '{objectArgType}'.");
+        }
     }
 
     [Fact]
@@ -564,6 +597,15 @@ public class InterfaceGraphTypeTests : QueryTestBase<InterfaceGraphTypeTests.MyS
             Field<StringGraphType>("test")
                 .Argument<StringGraphType>("arg")
                 .Argument<StringGraphType>("arg2");
+        }
+    }
+
+    public class Interface14 : InterfaceGraphType
+    {
+        public Interface14()
+        {
+            Field<StringGraphType>("test")
+                .Argument<NonNullGraphType<StringGraphType>>("arg");
         }
     }
 }
