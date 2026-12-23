@@ -1,3 +1,4 @@
+using GraphQL.Reflection;
 using GraphQL.Types;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -63,6 +64,57 @@ public class CSharpUnionTests
         var result = await ExecuteAsync<EmptyPetQuery>("{ pet { __typename } }");
 
         result.ShouldBe("""{"data":{"pet":null}}""");
+    }
+
+    // the resolver reads the active case itself, so that the union struct is never boxed
+    [Theory]
+    [InlineData("direct")]
+    [InlineData("method")]
+    [InlineData("fromTask")]
+    [InlineData("fromValueTask")]
+    [InlineData("nullable")]
+    [InlineData("nullableFromTask")]
+    public async Task ResolverReturnsTheActiveCase(string fieldName)
+    {
+        var field = BuildSchema<EveryResultQuery>().Query.Fields.Find(fieldName).ShouldNotBeNull();
+
+        var resolved = await field.Resolver.ShouldNotBeNull().ResolveAsync(new ResolveFieldContext { FieldDefinition = field });
+
+        resolved.ShouldBe(new Cat("Tibbles", true));
+
+        var result = await ExecuteAsync<EveryResultQuery>("{ pet: " + fieldName + " { __typename ... on Cat { name } } }");
+
+        result.ShouldBe("""{"data":{"pet":{"__typename":"Cat","name":"Tibbles"}}}""");
+    }
+
+    [Fact]
+    public async Task NullableUnionWithNoValueIsNull()
+    {
+        var result = await ExecuteAsync<EveryResultQuery>("{ missing { __typename } }");
+
+        result.ShouldBe("""{"data":{"missing":null}}""");
+    }
+
+    // only the graph type for the union unwraps it, so any other graph type is handed the union itself
+    [Fact]
+    public async Task UnionMappedToAScalarIsNotUnwrapped()
+    {
+        var result = await ExecuteAsync<CustomScalarQuery>("{ value valueFromTask }");
+
+        result.ShouldBe("""{"data":{"value":"IntOrString: 42","valueFromTask":"IntOrString: abc"}}""");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ReadsTheActiveCaseWithAndWithoutCompiling(bool compile)
+    {
+        var property = ClrUnionInfo.Find(typeof(PetUnion)).ShouldNotBeNull().ValueProperty.ShouldNotBeNull();
+
+        var accessor = ClrUnionInfo.CreateValueAccessor(property, compile);
+
+        accessor(new PetUnion(new Dog("Rex", true))).ShouldBe(new Dog("Rex", true));
+        accessor(default(PetUnion)).ShouldBeNull();
     }
 
     [Fact]
@@ -132,6 +184,7 @@ public class CSharpUnionTests
         where TQuery : class
     {
         var services = new ServiceCollection();
+        services.AddTransient<IntOrStringGraphType>();
         services.AddGraphQL(_ => _.AddAutoSchema<TQuery>().AddSystemTextJson());
         var provider = services.BuildServiceProvider();
 
@@ -155,6 +208,45 @@ public class CSharpUnionTests
     private class EmptyPetQuery
     {
         public static PetUnion? Pet => default(PetUnion);
+    }
+
+    private class EveryResultQuery
+    {
+        public static PetUnion Direct => new(new Cat("Tibbles", true));
+
+        public static PetUnion Method() => Direct;
+
+        public static Task<PetUnion> FromTask => Task.FromResult(Direct);
+
+        public static ValueTask<PetUnion> FromValueTask => new(Direct);
+
+        public static PetUnion? Nullable => Direct;
+
+        public static Task<PetUnion?> NullableFromTask => Task.FromResult<PetUnion?>(Direct);
+
+        public static PetUnion? Missing => null;
+    }
+
+    private class CustomScalarQuery
+    {
+        [OutputType(typeof(NonNullGraphType<IntOrStringGraphType>))]
+        public static IntOrString Value => new(42);
+
+        [OutputType(typeof(NonNullGraphType<IntOrStringGraphType>))]
+        public static Task<IntOrString> ValueFromTask => Task.FromResult(new IntOrString("abc"));
+    }
+
+    public class IntOrStringGraphType : ScalarGraphType
+    {
+        public override object? ParseValue(object? value) => ThrowValueConversionError(value);
+
+        public override object? Serialize(object? value)
+        {
+            if (value is IntOrString union)
+                return $"IntOrString: {union.Value}";
+
+            return ThrowSerializationError(value);
+        }
     }
 
     private class ScalarCaseQuery
