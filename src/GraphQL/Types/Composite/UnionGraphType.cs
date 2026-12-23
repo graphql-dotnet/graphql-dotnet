@@ -7,6 +7,30 @@ public class UnionGraphType : GraphType, IAbstractGraphType
 {
     private List<Type>? _types;
 
+    /// <summary>
+    /// Initializes a new instance.
+    /// </summary>
+    public UnionGraphType()
+        : this(null)
+    {
+    }
+
+    internal UnionGraphType(UnionGraphType? cloneFrom)
+        : base(cloneFrom)
+    {
+        if (cloneFrom == null)
+            return;
+
+        if (cloneFrom.PossibleTypes.Count != 0)
+            throw new InvalidOperationException("Cannot clone union containing possible types.");
+        if (cloneFrom.ResolveType != null)
+            throw new InvalidOperationException("Cannot clone union with configured ResolveType property.");
+
+        Description = cloneFrom.Description;
+        if (cloneFrom._types != null)
+            _types = [.. cloneFrom._types];
+    }
+
     /// <inheritdoc/>
     public PossibleTypes PossibleTypes { get; } = [];
 

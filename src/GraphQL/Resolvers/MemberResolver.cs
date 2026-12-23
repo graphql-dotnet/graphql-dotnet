@@ -1,5 +1,7 @@
 using System.Linq.Expressions;
 using System.Reflection;
+using GraphQL.Reflection;
+using GraphQL.Types;
 
 namespace GraphQL.Resolvers;
 
@@ -124,9 +126,13 @@ public class MemberResolver : IFieldResolver, IRequiresResolveFieldContextAccess
     /// <inheritdoc cref="BuildFieldResolver(ParameterExpression, Expression)"/>
     internal static Func<IResolveFieldContext, ValueTask<object?>> BuildFieldResolverInternal(ParameterExpression resolveFieldContextParameter, Expression bodyExpression)
     {
-        Expression? valueTaskExpr = null;
+        var valueTaskExpr = BuildUnionExpression(resolveFieldContextParameter, bodyExpression);
 
-        if (bodyExpression.Type == typeof(ValueTask<object?>))
+        if (valueTaskExpr != null)
+        {
+            // the body returns a C# union, and the expression reads it without boxing it
+        }
+        else if (bodyExpression.Type == typeof(ValueTask<object?>))
         {
             valueTaskExpr = bodyExpression;
         }
@@ -188,6 +194,59 @@ public class MemberResolver : IFieldResolver, IRequiresResolveFieldContextAccess
 
     private static readonly MethodInfo _marshalValueTaskAsyncMethod = typeof(MemberResolver).GetMethod(nameof(MarshalValueTaskAsync), BindingFlags.Static | BindingFlags.NonPublic)!;
     private static async ValueTask<object?> MarshalValueTaskAsync<T>(ValueTask<T> task) => await task.ConfigureAwait(false);
+
+    /// <summary>
+    /// When the body returns a C# union struct, or a task of one, returns an expression that converts the result
+    /// without boxing the struct. Returns <see langword="null"/> for any other body.
+    /// </summary>
+    private static Expression? BuildUnionExpression(ParameterExpression resolveFieldContextParameter, Expression bodyExpression)
+    {
+        var resultType = bodyExpression.Type;
+        var method = _marshalUnionMethod;
+
+        if (resultType.IsGenericType)
+        {
+            var genericType = resultType.GetGenericTypeDefinition();
+            if (genericType == typeof(ValueTask<>))
+            {
+                method = _marshalUnionValueTaskAsyncMethod;
+                resultType = resultType.GetGenericArguments()[0];
+            }
+            else if (genericType == typeof(Task<>))
+            {
+                method = _marshalUnionTaskAsyncMethod;
+                resultType = resultType.GetGenericArguments()[0];
+            }
+        }
+
+        if (!ClrUnionInfo.CanReadWithoutBoxing(resultType))
+            return null;
+
+        // e.g. valueTask = MarshalUnion(context, body);
+        return Expression.Call(
+            method.MakeGenericMethod(resultType),
+            resolveFieldContextParameter,
+            bodyExpression);
+    }
+
+    private static readonly MethodInfo _marshalUnionMethod = typeof(MemberResolver).GetMethod(nameof(MarshalUnion), BindingFlags.Static | BindingFlags.NonPublic)!;
+    private static ValueTask<object?> MarshalUnion<T>(IResolveFieldContext context, T union) => new(ReadUnion(context, union));
+
+    private static readonly MethodInfo _marshalUnionTaskAsyncMethod = typeof(MemberResolver).GetMethod(nameof(MarshalUnionTaskAsync), BindingFlags.Static | BindingFlags.NonPublic)!;
+    private static async ValueTask<object?> MarshalUnionTaskAsync<T>(IResolveFieldContext context, Task<T> task) => ReadUnion(context, await task.ConfigureAwait(false));
+
+    private static readonly MethodInfo _marshalUnionValueTaskAsyncMethod = typeof(MemberResolver).GetMethod(nameof(MarshalUnionValueTaskAsync), BindingFlags.Static | BindingFlags.NonPublic)!;
+    private static async ValueTask<object?> MarshalUnionValueTaskAsync<T>(IResolveFieldContext context, ValueTask<T> task) => ReadUnion(context, await task.ConfigureAwait(false));
+
+    private static object? ReadUnion<T>(IResolveFieldContext context, T union)
+    {
+        // the union may instead be mapped to another graph type, such as a custom scalar, which expects the union
+        // itself; this is only known here, since the graph type of the field is resolved after the resolver is built
+        if (context.FieldDefinition?.ResolvedType.AsClrUnionGraphType() == null)
+            return union;
+
+        return ClrUnionReader<T>.Read(union);
+    }
 
     /// <inheritdoc/>
     public bool RequiresResolveFieldContextAccessor { get; }
