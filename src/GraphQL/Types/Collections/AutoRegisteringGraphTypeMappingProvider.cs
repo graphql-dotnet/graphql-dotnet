@@ -7,10 +7,8 @@ namespace GraphQL.Types;
 /// Maps unmapped complex types to <see cref="AutoRegisteringObjectGraphType{TSourceType}"/>
 /// and <see cref="AutoRegisteringInputObjectGraphType{TSourceType}"/>.
 /// <br/><br/>
-/// A C# <c>union</c> output type is mapped to <see cref="AutoRegisteringUnionGraphType{TSourceType}"/>, and
-/// a type declared with the <c>closed</c> modifier is mapped to
-/// <see cref="AutoRegisteringInterfaceGraphType{TSourceType}"/>, since both describe a fixed set of
-/// alternatives that GraphQL can express directly.
+/// A C# <c>union</c> output type is mapped to <see cref="AutoRegisteringUnionGraphType{TSourceType}"/>,
+/// since it describes a fixed set of alternatives that GraphQL can express directly.
 /// </summary>
 public class AutoRegisteringGraphTypeMappingProvider : IGraphTypeMappingProvider
 {
@@ -66,10 +64,6 @@ public class AutoRegisteringGraphTypeMappingProvider : IGraphTypeMappingProvider
         else if (ClrUnionInfo.IsUnion(clrType))
         {
             return typeof(AutoRegisteringUnionGraphType<>).MakeGenericType(clrType);
-        }
-        else if (ClosedTypeInfo.IsClosedType(clrType) && _mapInterfaceTypes)
-        {
-            return typeof(AutoRegisteringInterfaceGraphType<>).MakeGenericType(clrType);
         }
         else if (clrType.IsInterface && _mapInterfaceTypes)
         {

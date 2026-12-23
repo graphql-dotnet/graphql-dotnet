@@ -92,7 +92,6 @@ Two limitations follow from the GraphQL specification rather than from this libr
   is initialized.
 - GraphQL has no union input type, so a union used as an argument is reported as well.
 
-`union` and `closed` are language features rather than runtime features, so they work on any
-target framework that has a C# 15 compiler available, given the marker types the compiler lowers
-them to. Those ship in the framework from .NET 11 onwards, and a polyfill supplies them below
-that.
+`union` is a language feature rather than a runtime feature, so it works on any target framework
+that has a C# 15 compiler available, given the marker types the compiler lowers it to. Those ship
+in the framework from .NET 11 onwards, and a polyfill supplies them below that.
